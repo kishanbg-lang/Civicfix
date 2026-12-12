@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { MapPin, ArrowLeft, Search } from 'lucide-react';
+import { MapPin, ArrowLeft, Search, AlertTriangle } from 'lucide-react';
 import { getComplaintById } from '../services/complaintService.js';
 import { extractApiError } from '../services/api.js';
-import { formatDate } from '../utils/formatDate.js';
+import { formatDate, getPendingAlert } from '../utils/formatDate.js';
 import Sidebar from '../components/Sidebar.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ComplaintTimeline from '../components/ComplaintTimeline.jsx';
@@ -203,6 +203,16 @@ export default function TrackComplaint() {
                     </div>
                   )}
                 </section>
+
+                {getPendingAlert(complaint).isOverdue && (
+                  <div
+                    role="status"
+                    className="rounded-xl bg-[#FDECC8]/80 border border-[#F6D799] px-4 py-3.5 flex items-start gap-2.5 text-xs font-medium text-[#9A6700]"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{getPendingAlert(complaint).citizenMessage}</span>
+                  </div>
+                )}
 
                 {/* Status Timeline & Progress */}
                 <ComplaintTimeline

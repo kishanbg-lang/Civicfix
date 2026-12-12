@@ -24,6 +24,7 @@ import {
   changeUserPassword,
   updateUserProfileInfo,
 } from '../../services/authService.js';
+import { getPendingAlert } from '../../utils/formatDate.js';
 
 export function exportComplaintsToCsv(complaints = [], filename = 'civicfix-report.csv') {
   const headers = [
@@ -214,6 +215,18 @@ export function DepartmentManagementView({
 export function deriveRealNotifications(complaints = []) {
   const items = [];
   complaints.forEach((c) => {
+    const pendingAlert = getPendingAlert(c);
+    if (pendingAlert.isOverdue) {
+      items.push({
+        id: `overdue-7d-${c.complaintId}`,
+        complaint: c,
+        type: 'Urgent',
+        title: `7-Day Pending Work Alert: ${c.title}`,
+        subtitle: `No progress in ${pendingAlert.daysPending} days • ${c.department || 'General'} • Citizen notified`,
+        timestamp: c.updatedAt || c.createdAt,
+      });
+    }
+
     if (c.status === 'Submitted') {
       items.push({
         id: `new-${c.complaintId}`,

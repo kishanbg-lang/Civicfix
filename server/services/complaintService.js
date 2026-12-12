@@ -18,6 +18,8 @@ export const VALID_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 
 const DEFAULT_PRIORITY = 'Medium';
 const DEFAULT_DEPARTMENT = 'General Administration';
+const PENDING_ALERT_DAYS = 7;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const ALLOWED_IMAGE_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 const FIREBASE_STORAGE_HOSTS = new Set([
   'firebasestorage.googleapis.com',
@@ -113,7 +115,49 @@ export function normalizeLocation(location) {
   };
 }
 
+export function computePendingAlert(data, nowMs = Date.now()) {
+  const status = data?.status || 'Submitted';
+  if (status === 'Resolved' || status === 'Rejected') {
+    return {
+      isOverdue: false,
+      daysPending: 0,
+      adminMessage: null,
+      citizenMessage: null,
+    };
+  }
+
+  const refIso = toIsoString(data?.updatedAt) || toIsoString(data?.createdAt);
+  const refMs = refIso ? new Date(refIso).getTime() : Number.NaN;
+  if (Number.isNaN(refMs)) {
+    return {
+      isOverdue: false,
+      daysPending: 0,
+      adminMessage: null,
+      citizenMessage: null,
+    };
+  }
+
+  const daysPending = Math.max(0, Math.floor((nowMs - refMs) / MS_PER_DAY));
+  if (daysPending < PENDING_ALERT_DAYS) {
+    return {
+      isOverdue: false,
+      daysPending,
+      adminMessage: null,
+      citizenMessage: null,
+    };
+  }
+
+  return {
+    isOverdue: true,
+    daysPending,
+    adminMessage: `Alert: Complaint has not progressed in ${daysPending} days.`,
+    citizenMessage: `Pending Work Alert: Your complaint has not progressed in ${daysPending} days. The administrator has been notified about this pending work.`,
+  };
+}
+
 export function serializeComplaint(data, fallbackId = null) {
+  const createdAt = toIsoString(data.createdAt);
+  const updatedAt = toIsoString(data.updatedAt);
   return {
     complaintId: data.complaintId || fallbackId,
     userId: data.userId,
@@ -127,8 +171,13 @@ export function serializeComplaint(data, fallbackId = null) {
     photoUrl: data.photoUrl || null,
     aiAnalysis: data.aiAnalysis || null,
     statusHistory: Array.isArray(data.statusHistory) ? data.statusHistory : [],
-    createdAt: toIsoString(data.createdAt),
-    updatedAt: toIsoString(data.updatedAt),
+    pendingAlert: computePendingAlert({
+      status: data.status,
+      createdAt,
+      updatedAt,
+    }),
+    createdAt,
+    updatedAt,
   };
 }
 

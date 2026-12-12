@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { MapPin, ArrowRight } from 'lucide-react';
+import { MapPin, ArrowRight, AlertTriangle } from 'lucide-react';
 import StatusBadge from './StatusBadge.jsx';
-import { formatDate } from '../utils/formatDate.js';
+import { formatDate, getPendingAlert } from '../utils/formatDate.js';
 
 export default function ComplaintCard({ complaint }) {
   const id = complaint.complaintId || complaint.id;
+  const pendingAlert = getPendingAlert(complaint);
   const address =
     complaint.location?.address ||
     (complaint.location?.lat != null && complaint.location?.lng != null
@@ -59,10 +60,18 @@ export default function ComplaintCard({ complaint }) {
       </div>
 
       <div className="mt-4 pt-3 border-t border-[#EFEFED] flex items-center justify-between gap-4 text-xs">
-        <span className="inline-flex items-center gap-1.5 text-[#9B9A97] truncate">
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{address}</span>
-        </span>
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-[#9B9A97] truncate">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{address}</span>
+          </span>
+          {pendingAlert.isOverdue && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#FDECC8] border border-[#F6D799] px-2 py-0.5 text-[11px] font-medium text-[#9A6700]">
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              <span>Admin notified · Pending {pendingAlert.daysPending}d</span>
+            </span>
+          )}
+        </div>
         <Link
           to={`/complaints/${id}`}
           className="inline-flex items-center gap-1 font-medium text-[#2383E2] hover:underline shrink-0"

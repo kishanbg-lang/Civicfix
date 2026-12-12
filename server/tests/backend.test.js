@@ -6,6 +6,7 @@ import { requireAdmin } from '../middleware/authMiddleware.js';
 import {
   normalizeLocation,
   serializeComplaint,
+  computePendingAlert,
   VALID_STATUSES,
   VALID_PRIORITIES,
 } from '../services/complaintService.js';
@@ -197,6 +198,26 @@ describe('Complaint data normalization and schema helpers', () => {
       'Rejected',
     ]);
     assert.deepEqual(VALID_PRIORITIES, ['Low', 'Medium', 'High', 'Critical']);
+  });
+
+  it('flags unresolved complaints without progress for 7+ days and notifies citizen and admin', () => {
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const overdue = computePendingAlert({
+      status: 'Submitted',
+      createdAt: eightDaysAgo,
+      updatedAt: eightDaysAgo,
+    });
+    assert.equal(overdue.isOverdue, true);
+    assert.ok(overdue.daysPending >= 8);
+    assert.match(overdue.adminMessage, /has not progressed/);
+    assert.match(overdue.citizenMessage, /administrator has been notified/);
+
+    const resolvedOld = computePendingAlert({
+      status: 'Resolved',
+      createdAt: eightDaysAgo,
+      updatedAt: eightDaysAgo,
+    });
+    assert.equal(resolvedOld.isOverdue, false);
   });
 });
 

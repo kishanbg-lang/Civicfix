@@ -32,6 +32,7 @@ import {
   updateComplaintStatus,
 } from '../services/complaintService.js';
 import { extractApiError } from '../services/api.js';
+import { getPendingAlert } from '../utils/formatDate.js';
 import {
   ALL_CATEGORY_OPTIONS,
   MUNICIPAL_DEPARTMENTS,
@@ -372,6 +373,11 @@ export default function AdminDashboard() {
     [complaints]
   );
 
+  const overdueComplaints = useMemo(
+    () => complaints.filter((c) => getPendingAlert(c).isOverdue),
+    [complaints]
+  );
+
   const activeNavTitle =
     NAV_ITEMS.find((i) => i.id === activeSection)?.label || 'Overview';
 
@@ -689,6 +695,50 @@ export default function AdminDashboard() {
                 darkMode={darkMode}
                 onCardClick={openFilteredComplaints}
               />
+
+              {overdueComplaints.length > 0 && (
+                <div
+                  role="alert"
+                  className={`rounded-xl border p-4 space-y-2.5 ${
+                    darkMode
+                      ? 'border-amber-700/60 bg-amber-950/40 text-amber-100'
+                      : 'border-amber-300 bg-amber-50 text-amber-950'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>
+                        7-Day Pending Work Alert ({overdueComplaints.length}{' '}
+                        complaint{overdueComplaints.length === 1 ? '' : 's'} not
+                        progressed within 7 days)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('notifications')}
+                      className="text-xs font-semibold underline cursor-pointer"
+                    >
+                      Open Notifications →
+                    </button>
+                  </div>
+                  <p className="text-xs opacity-90">
+                    The affected citizens have been notified that administrators received an alert regarding this pending work.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {overdueComplaints.slice(0, 5).map((c) => (
+                      <button
+                        key={c.complaintId}
+                        type="button"
+                        onClick={() => setSelectedComplaint(c)}
+                        className="rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1 text-xs font-medium text-amber-950 hover:bg-white cursor-pointer"
+                      >
+                        {c.title} ({getPendingAlert(c).daysPending}d)
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Quick Actions */}
               <div

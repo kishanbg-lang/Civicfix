@@ -4,6 +4,7 @@ import { FilePlus2, ClipboardList, SearchCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getMyComplaints } from '../services/complaintService.js';
 import { extractApiError } from '../services/api.js';
+import { getPendingAlert } from '../utils/formatDate.js';
 import Sidebar from '../components/Sidebar.jsx';
 import ComplaintCard from '../components/ComplaintCard.jsx';
 import Loading from '../components/Loading.jsx';
@@ -49,6 +50,7 @@ export default function CitizenDashboard() {
     ['In Review', 'Under Review', 'Assigned', 'In Progress'].includes(c.status)
   ).length;
   const resolvedCount = complaints.filter((c) => c.status === 'Resolved').length;
+  const overdueComplaints = complaints.filter((c) => getPendingAlert(c).isOverdue);
   const recentComplaints = complaints.slice(0, 5);
 
   const summaryCards = [
@@ -69,6 +71,18 @@ export default function CitizenDashboard() {
             className="rounded-xl bg-[#FDECC8] border border-[#F6D799] px-4 py-3 text-xs font-medium text-[#9A6700]"
           >
             {accessDeniedMessage}
+          </div>
+        )}
+
+        {!loading && overdueComplaints.length > 0 && (
+          <div
+            role="status"
+            className="rounded-xl bg-[#FDECC8]/70 border border-[#F6D799] px-4 py-3 text-xs font-medium text-[#9A6700]"
+          >
+            Pending Work Notification: {overdueComplaints.length} of your
+            complaint{overdueComplaints.length === 1 ? ' has' : 's have'} not
+            progressed within 7 days. The administrator has been notified about
+            the pending work.
           </div>
         )}
 
