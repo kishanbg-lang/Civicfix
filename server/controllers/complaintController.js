@@ -61,16 +61,26 @@ export async function getComplaintByIdHandler(req, res, next) {
 
 export async function getAdminComplaintsHandler(req, res, next) {
   try {
-    const { status, priority, category, department } = req.query;
-    const complaints = await listAllComplaintsAdmin({
+    const { status, priority, category, department, page, limit } = req.query;
+    const result = await listAllComplaintsAdmin({
       status,
       priority,
       category,
       department,
+      page,
+      limit,
     });
     return res.status(200).json({
-      complaints,
-      count: complaints.length,
+      complaints: result.complaints,
+      count: result.complaints.length,
+      total: result.total,
+      ...(result.page !== undefined
+        ? {
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          }
+        : {}),
     });
   } catch (err) {
     return next(err);
@@ -79,11 +89,12 @@ export async function getAdminComplaintsHandler(req, res, next) {
 
 export async function updateComplaintStatusHandler(req, res, next) {
   try {
-    const { status, priority, department, note } = req.body || {};
+    const { status, priority, department, category, note } = req.body || {};
     const complaint = await updateComplaintStatus(req.params.id, req.user, {
       status,
       priority,
       department,
+      category,
       note,
     });
 

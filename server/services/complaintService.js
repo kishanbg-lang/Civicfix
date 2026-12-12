@@ -6,7 +6,9 @@ const COMPLAINTS_COLLECTION = 'complaints';
 
 export const VALID_STATUSES = [
   'Submitted',
+  'Under Review',
   'In Review',
+  'Assigned',
   'In Progress',
   'Resolved',
   'Rejected',
@@ -226,7 +228,7 @@ export async function getComplaintById(complaintId, user, dbOverride = null) {
 }
 
 /**
- * Admin-only: lists all complaints with optional status, priority, category, and department filters.
+ * Admin-only: lists all complaints with optional filters and pagination, newest first.
  */
 export async function listAllComplaintsAdmin(filters = {}, dbOverride = null) {
   const db = dbOverride || getFirestoreDb();
@@ -237,6 +239,10 @@ export async function listAllComplaintsAdmin(filters = {}, dbOverride = null) {
 
   let complaints = snapshot.docs.map((doc) =>
     serializeComplaint(doc.data(), doc.id)
+  );
+
+  complaints.sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || '')
   );
 
   if (filters.status) {
@@ -252,17 +258,36 @@ export async function listAllComplaintsAdmin(filters = {}, dbOverride = null) {
     complaints = complaints.filter((c) => c.department === filters.department);
   }
 
-  return complaints;
+  const total = complaints.length;
+  const hasPagination =
+    filters.page !== undefined || filters.limit !== undefined;
+
+  if (!hasPagination) {
+    return { complaints, total };
+  }
+
+  const limit = Math.min(Math.max(Number.parseInt(filters.limit, 10) || 10, 1), 100);
+  const page = Math.max(Number.parseInt(filters.page, 10) || 1, 1);
+  const totalPages = Math.max(Math.ceil(total / limit), 1);
+  const offset = (page - 1) * limit;
+
+  return {
+    complaints: complaints.slice(offset, offset + limit),
+    total,
+    page,
+    limit,
+    totalPages,
+  };
 }
 
 /**
- * Admin-only: updates status (and optionally priority, department, and note)
- * and appends an entry to statusHistory.
+ * Admin-only: updates status (and optionally priority, department, category, and note)
+ * while preserving previousStatus in statusHistory and keeping aiAnalysis untouched.
  */
 export async function updateComplaintStatus(
   complaintId,
   adminUser,
-  { status, priority, department, note },
+  { status, priority, department, category, note },
   dbOverride = null
 ) {
   if (!status || !VALID_STATUSES.includes(status)) {
@@ -281,6 +306,18 @@ export async function updateComplaintStatus(
     throw err;
   }
 
+  if (department !== undefined && !String(department).trim()) {
+    const err = new Error('Department cannot be empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (category !== undefined && !String(category).trim()) {
+    const err = new Error('Category cannot be empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const db = dbOverride || getFirestoreDb();
   const docRef = db.collection(COMPLAINTS_COLLECTION).doc(complaintId);
   const doc = await docRef.get();
@@ -294,6 +331,7 @@ export async function updateComplaintStatus(
   const existing = doc.data();
   const nowIso = new Date().toISOString();
   const historyEntry = {
+    previousStatus: existing.status,
     status,
     changedBy: adminUser.uid,
     role: 'admin',
@@ -314,8 +352,11 @@ export async function updateComplaintStatus(
   if (priority !== undefined) {
     updates.priority = priority;
   }
-  if (department !== undefined && String(department).trim()) {
+  if (department !== undefined) {
     updates.department = String(department).trim();
+  }
+  if (category !== undefined) {
+    updates.category = String(category).trim();
   }
 
   await docRef.update(updates);

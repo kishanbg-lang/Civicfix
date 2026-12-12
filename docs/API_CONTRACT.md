@@ -231,21 +231,25 @@ Fetches a single complaint by `complaintId`.
 ## 5. Admin: List All Complaints
 
 ### `GET /api/admin/complaints`
-Admin-only endpoint to list all complaints across all citizens.
+Admin-only endpoint to list all complaints across all citizens, sorted newest first (`createdAt` descending), including stored `aiAnalysis`.
 
 **Optional Query Parameters:**
-- `status` (e.g. `Submitted`, `In Review`, `In Progress`, `Resolved`, `Rejected`)
+- `status` (e.g. `Submitted`, `Under Review`, `Assigned`, `In Progress`, `Resolved`, `Rejected`)
 - `priority` (e.g. `Low`, `Medium`, `High`, `Critical`)
-- `category` (e.g. `Potholes`)
-- `department` (e.g. `Roads & Public Works`)
+- `category` (e.g. `Road/Pothole`)
+- `department` (e.g. `Public Works`)
+- `page` (number, 1-indexed)
+- `limit` (number, 1–100)
 
 **Response `200 OK`:**
 ```json
 {
   "complaints": [ "..." ],
-  "count": 12
+  "count": 12,
+  "total": 12
 }
 ```
+*(When `page` or `limit` is supplied, the response also includes `page`, `limit`, and `totalPages`.)*
 
 **Error Responses:**
 - `401 Unauthorized`: Missing or invalid Firebase ID token.
@@ -256,20 +260,22 @@ Admin-only endpoint to list all complaints across all citizens.
 ## 6. Admin: Update Complaint Status / Triage
 
 ### `PATCH /api/complaints/:id/status`
-Admin-only endpoint to update complaint `status`, and optionally override `priority` or `department`, while appending an entry to `statusHistory`.
+Admin-only endpoint to update complaint `status`, and optionally override `priority`, `department`, or `category`, while preserving `previousStatus` in `statusHistory` and keeping the original `aiAnalysis` intact.
 
 **Request Body:**
 ```json
 {
   "status": "In Progress",
   "priority": "Critical",
-  "department": "Roads & Public Works",
+  "department": "Public Works",
+  "category": "Road/Pothole",
   "note": "Repair crew dispatched to site."
 }
 ```
-- `status` (string, required): One of `"Submitted"`, `"In Review"`, `"In Progress"`, `"Resolved"`, `"Rejected"`
+- `status` (string, required): One of `"Submitted"`, `"Under Review"`, `"In Review"`, `"Assigned"`, `"In Progress"`, `"Resolved"`, `"Rejected"`
 - `priority` (string, optional): One of `"Low"`, `"Medium"`, `"High"`, `"Critical"`
 - `department` (string, optional): Non-empty string
+- `category` (string, optional): Non-empty string
 - `note` (string, optional): Admin comment recorded in `statusHistory`
 
 **Response `200 OK`:**
@@ -280,7 +286,7 @@ Admin-only endpoint to update complaint `status`, and optionally override `prior
     "complaintId": "abc123xyz",
     "status": "In Progress",
     "priority": "Critical",
-    "department": "Roads & Public Works",
+    "department": "Public Works",
     "statusHistory": [
       {
         "status": "Submitted",
@@ -290,6 +296,7 @@ Admin-only endpoint to update complaint `status`, and optionally override `prior
         "timestamp": "2026-12-12T04:20:00.000Z"
       },
       {
+        "previousStatus": "Submitted",
         "status": "In Progress",
         "changedBy": "uid_admin_1",
         "role": "admin",

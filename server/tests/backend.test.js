@@ -180,7 +180,9 @@ describe('Complaint data normalization and schema helpers', () => {
   it('defines expected status and priority enums', () => {
     assert.deepEqual(VALID_STATUSES, [
       'Submitted',
+      'Under Review',
       'In Review',
+      'Assigned',
       'In Progress',
       'Resolved',
       'Rejected',

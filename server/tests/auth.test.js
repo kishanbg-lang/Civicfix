@@ -145,8 +145,8 @@ function createTestApp(db, tokenMap) {
 
   app.get('/api/admin/complaints', verifyAuth, requireAdmin, async (req, res, next) => {
     try {
-      const complaints = await listAllComplaintsAdmin({}, db);
-      res.status(200).json({ complaints, count: complaints.length });
+      const result = await listAllComplaintsAdmin({}, db);
+      res.status(200).json({ complaints: result.complaints, count: result.complaints.length, total: result.total });
     } catch (err) {
       next(err);
     }
