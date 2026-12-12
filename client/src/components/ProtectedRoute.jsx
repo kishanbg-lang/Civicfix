@@ -20,7 +20,16 @@ export default function ProtectedRoute({
   }
 
   if (requireAdmin && !isAdmin) {
-    return <Navigate to="/dashboard" replace />;
+    return (
+      <Navigate
+        to="/dashboard"
+        state={{
+          accessDenied:
+            'Administrator access is required to view the Admin Portal.',
+        }}
+        replace
+      />
+    );
   }
 
   if (citizenOnly && !requireAdmin && isAdmin) {

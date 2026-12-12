@@ -26,21 +26,37 @@ const AuthContext = createContext({
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const [claimAdmin, setClaimAdmin] = useState(false);
   const [loading, setLoading] = useState(Boolean(isFirebaseConfigured && auth));
 
   async function loadProfile(firebaseUser) {
     if (!firebaseUser) {
       setUserProfile(null);
-      return null;
+      setClaimAdmin(false);
+      return { profile: null, hasAdminClaim: false };
     }
+
+    let profile = null;
+    let hasAdminClaim = false;
+
     try {
-      const profile = await fetchUserProfile(firebaseUser.uid);
-      setUserProfile(profile);
-      return profile;
+      const tokenResult = await firebaseUser.getIdTokenResult();
+      hasAdminClaim =
+        tokenResult?.claims?.role === 'admin' ||
+        tokenResult?.claims?.admin === true;
     } catch {
-      setUserProfile(null);
-      return null;
+      hasAdminClaim = false;
     }
+
+    try {
+      profile = await fetchUserProfile(firebaseUser.uid);
+    } catch {
+      profile = null;
+    }
+
+    setClaimAdmin(hasAdminClaim);
+    setUserProfile(profile);
+    return { profile, hasAdminClaim };
   }
 
   useEffect(() => {
@@ -49,31 +65,51 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
+      if (!active) return;
+      setLoading(true);
       await loadProfile(firebaseUser);
+      if (!active) return;
+      setUser(firebaseUser);
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   async function login(email, password) {
-    const signedInUser = await signInWithEmail(email, password);
-    await loadProfile(signedInUser);
-    return signedInUser;
+    setLoading(true);
+    try {
+      const signedInUser = await signInWithEmail(email, password);
+      await loadProfile(signedInUser);
+      setUser(signedInUser);
+      return signedInUser;
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function register(name, email, password) {
-    const createdUser = await registerCitizen(name, email, password);
-    await loadProfile(createdUser);
-    return createdUser;
+    setLoading(true);
+    try {
+      const createdUser = await registerCitizen(name, email, password);
+      await loadProfile(createdUser);
+      setUser(createdUser);
+      return createdUser;
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function logout() {
     await signOutUser();
     setUser(null);
     setUserProfile(null);
+    setClaimAdmin(false);
   }
 
   async function updateProfileName(name) {
@@ -83,7 +119,8 @@ export function AuthProvider({ children }) {
     return updatedName;
   }
 
-  const role = userProfile?.role === 'admin' ? 'admin' : 'citizen';
+  const role =
+    claimAdmin || userProfile?.role === 'admin' ? 'admin' : 'citizen';
 
   const value = {
     user,

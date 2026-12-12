@@ -5,7 +5,7 @@ import { validateLoginForm } from '../utils/validators.js';
 import { mapFirebaseAuthError } from '../services/authService.js';
 
 export default function LoginPage() {
-  const { user, isAdmin, login, isFirebaseConfigured } = useAuth();
+  const { user, isAdmin, loading, login, isFirebaseConfigured } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/dashboard';
@@ -17,10 +17,10 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    if (!loading && user) {
       navigate(isAdmin ? '/admin' : redirectTo, { replace: true });
     }
-  }, [user, isAdmin, navigate, redirectTo]);
+  }, [loading, user, isAdmin, navigate, redirectTo]);
 
   async function handleSubmit(e) {
     e.preventDefault();

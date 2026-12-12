@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { FilePlus2, ClipboardList, SearchCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getMyComplaints } from '../services/complaintService.js';
@@ -10,6 +10,8 @@ import Loading from '../components/Loading.jsx';
 
 export default function CitizenDashboard() {
   const { user, userProfile } = useAuth();
+  const location = useLocation();
+  const accessDeniedMessage = location.state?.accessDenied || '';
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -61,6 +63,15 @@ export default function CitizenDashboard() {
       <Sidebar />
 
       <div className="flex-1 min-w-0 space-y-8">
+        {accessDeniedMessage && (
+          <div
+            role="alert"
+            className="rounded-xl bg-[#FDECC8] border border-[#F6D799] px-4 py-3 text-xs font-medium text-[#9A6700]"
+          >
+            {accessDeniedMessage}
+          </div>
+        )}
+
         {/* Welcome Banner */}
         <section className="rounded-2xl bg-white border border-[#E5E5E3] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
