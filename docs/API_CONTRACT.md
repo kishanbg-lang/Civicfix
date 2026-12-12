@@ -96,6 +96,7 @@ Creates a new complaint for the authenticated user (`req.user.uid`).
 **Response `201 Created`:**
 ```json
 {
+  "success": true,
   "message": "Complaint submitted successfully.",
   "complaint": {
     "complaintId": "abc123xyz",

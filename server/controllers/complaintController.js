@@ -20,6 +20,7 @@ export async function createComplaintHandler(req, res, next) {
     });
 
     return res.status(201).json({
+      success: true,
       message: 'Complaint submitted successfully.',
       complaint,
     });

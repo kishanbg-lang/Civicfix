@@ -68,9 +68,9 @@ CivicFix uses Google Gemini on the backend to automate initial civic complaint t
 
 ## 6. How the Application Uses the AI Result
 When a citizen submits a complaint via `POST /api/complaints`:
-- `complaintService.js` calls `analyzeComplaint(...)`.
+- `complaintService.js` validates the input and calls the existing `analyzeComplaint(...)` service before writing to Firestore (preventing duplicate records on retries).
 - The citizen's original `title` and `description` are preserved untouched.
-- The validated AI response is stored in `complaints.aiAnalysis`, and `priority` / `department` are initialized from the AI recommendation.
+- The validated AI response is stored in `complaints.aiAnalysis`, and initial `category`, `priority`, and `department` are initialized from the validated AI recommendation.
 - Administrators retain full human-in-the-loop control and can override `status`, `priority`, and `department` via `PATCH /api/complaints/:id/status`.
 
 ## 7. Error Handling & Security

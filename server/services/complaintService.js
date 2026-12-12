@@ -79,6 +79,8 @@ export async function createComplaint({
   location,
   photoUrl,
   db: dbOverride = null,
+  analyzer = analyzeComplaint,
+  geminiConfigured = isGeminiConfigured,
 }) {
   if (!title || !String(title).trim()) {
     const err = new Error('Complaint title is required.');
@@ -102,9 +104,9 @@ export async function createComplaint({
   let assignedDepartment = DEFAULT_DEPARTMENT;
   let assignedCategory = cleanCategory || 'Other';
 
-  if (isGeminiConfigured()) {
+  if (geminiConfigured()) {
     try {
-      aiAnalysis = await analyzeComplaint({
+      aiAnalysis = await analyzer({
         title: cleanTitle,
         description: cleanDescription,
         category: cleanCategory,
@@ -112,9 +114,7 @@ export async function createComplaint({
       });
       assignedPriority = aiAnalysis.priority || DEFAULT_PRIORITY;
       assignedDepartment = aiAnalysis.department || DEFAULT_DEPARTMENT;
-      if (!cleanCategory && aiAnalysis.category) {
-        assignedCategory = aiAnalysis.category;
-      }
+      assignedCategory = aiAnalysis.category || assignedCategory;
     } catch (aiErr) {
       console.warn('Gemini analysis skipped during complaint creation:', aiErr.message);
     }
