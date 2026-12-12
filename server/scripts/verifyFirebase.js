@@ -19,11 +19,15 @@ async function main() {
   const app = getFirebaseAdminApp();
   const db = getFirestoreDb();
   const auth = getFirebaseAuth();
-  const bucket = getStorageBucket();
 
   console.log('1. Firebase Admin initialized:', app.name);
   console.log('2. Firebase Auth instance ready:', Boolean(auth));
-  console.log('3. Firebase Storage bucket configured:', bucket.name || '(default)');
+  try {
+    const bucket = getStorageBucket();
+    console.log('3. Firebase Storage bucket configured:', bucket.name || '(optional)');
+  } catch {
+    console.log('3. Firebase Storage: optional / not configured');
+  }
 
   const tempDocRef = db.collection('_civicfix_healthcheck').doc(`test_${Date.now()}`);
 

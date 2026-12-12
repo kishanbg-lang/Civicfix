@@ -36,6 +36,14 @@ after(async () => {
 });
 
 describe('Health endpoint', () => {
+  it('GET / returns 200 with API status and health path', async () => {
+    const res = await fetch(`${baseUrl}/`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.message, 'CivicFix API is running');
+    assert.equal(body.health, '/api/health');
+  });
+
   it('GET /api/health returns 200 ok', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);

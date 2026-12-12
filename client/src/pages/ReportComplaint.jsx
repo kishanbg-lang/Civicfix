@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ImagePlus, X, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { isStorageConfigured } from '../firebase/firebase.js';
 import { createComplaint, analyzeComplaint } from '../services/complaintService.js';
-import { uploadComplaintPhoto } from '../services/storageService.js';
+import {
+  uploadComplaintPhoto,
+  STORAGE_UNAVAILABLE_MESSAGE,
+} from '../services/storageService.js';
 import { extractApiError } from '../services/api.js';
 import { validateComplaintForm, validateImageFile } from '../utils/validators.js';
 import Sidebar from '../components/Sidebar.jsx';
@@ -40,6 +44,8 @@ export default function ReportComplaint() {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoError, setPhotoError] = useState('');
+  const [storageUnavailable, setStorageUnavailable] = useState(!isStorageConfigured);
+  const [photoSkippedNotice, setPhotoSkippedNotice] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -94,9 +100,21 @@ export default function ReportComplaint() {
 
     try {
       let photoUrl = null;
-      if (photoFile) {
+      setPhotoSkippedNotice('');
+      if (photoFile && !storageUnavailable) {
         setLoadingStage('uploading');
-        photoUrl = await uploadComplaintPhoto(photoFile, user.uid);
+        try {
+          photoUrl = await uploadComplaintPhoto(photoFile, user.uid);
+        } catch (uploadErr) {
+          if (uploadErr?.isStorageUnavailable) {
+            setStorageUnavailable(true);
+            clearPhoto();
+            setPhotoSkippedNotice(STORAGE_UNAVAILABLE_MESSAGE);
+            photoUrl = null;
+          } else {
+            throw uploadErr;
+          }
+        }
       }
 
       setLoadingStage('submitting');
@@ -200,6 +218,12 @@ export default function ReportComplaint() {
                 </Link>
               </div>
             </div>
+
+            {photoSkippedNotice && (
+              <div className="rounded-xl bg-[#FDECC8]/60 border border-[#F6D799] px-4 py-3 text-xs font-medium text-[#9A6700]">
+                {photoSkippedNotice}
+              </div>
+            )}
 
             {loadingStage === 'analyzing' ? (
               <div className="rounded-2xl bg-white border border-[#E5E5E3] p-6">
@@ -347,10 +371,14 @@ export default function ReportComplaint() {
                 htmlFor="complaint-photo"
                 className="block text-xs font-semibold text-[#191918]"
               >
-                Optional Photo Upload (JPG, JPEG, PNG · Max 5 MB)
+                Optional Photo Upload (JPG, JPEG, PNG, WebP · Max 5 MB)
               </label>
 
-              {!photoPreview ? (
+              {storageUnavailable ? (
+                <div className="rounded-xl border border-[#F6D799] bg-[#FDECC8]/50 px-4 py-3 text-xs text-[#9A6700]">
+                  {STORAGE_UNAVAILABLE_MESSAGE}
+                </div>
+              ) : !photoPreview ? (
                 <label
                   htmlFor="complaint-photo"
                   className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CFCFC9] bg-[#FBFBFA] px-4 py-6 text-center cursor-pointer hover:bg-[#F7F7F5] transition-colors"
@@ -360,12 +388,12 @@ export default function ReportComplaint() {
                     Click to attach photo evidence
                   </span>
                   <span className="text-[11px] text-[#9B9A97]">
-                    JPG, JPEG, or PNG up to 5 MB
+                    JPG, JPEG, PNG, or WebP up to 5 MB
                   </span>
                   <input
                     id="complaint-photo"
                     type="file"
-                    accept="image/jpeg,image/jpg,image/png"
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
                     onChange={handleFileChange}
                     className="sr-only"
                   />
@@ -390,6 +418,12 @@ export default function ReportComplaint() {
 
               {photoError && (
                 <p className="text-xs text-[#A5382B]">{photoError}</p>
+              )}
+
+              {!storageUnavailable && (
+                <p className="text-[11px] text-[#5F5E5B]">
+                  Photo upload is optional. If Firebase Storage is unavailable on the current plan, you can still submit your complaint without a photo.
+                </p>
               )}
             </div>
 

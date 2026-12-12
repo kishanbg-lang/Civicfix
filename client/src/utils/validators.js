@@ -73,13 +73,13 @@ export function validateComplaintForm({ title, description, category, address, l
   return errors;
 }
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export function validateImageFile(file) {
   if (!file) return null;
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-    return 'Only JPG, JPEG, and PNG images are supported.';
+    return 'Only JPG, JPEG, PNG, and WebP images are supported.';
   }
   if (file.size > MAX_IMAGE_SIZE_BYTES) {
     return 'Image size must be 5 MB or less.';

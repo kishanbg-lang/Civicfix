@@ -4,4 +4,5 @@ export {
   db,
   storage,
   isFirebaseConfigured,
+  isStorageConfigured,
 } from './firebaseConfig.js';

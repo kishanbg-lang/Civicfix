@@ -14,6 +14,13 @@ const app = express();
 app.use(cors({ origin: env.clientOrigin }));
 app.use(express.json({ limit: '2mb' }));
 
+app.get('/', (req, res) => {
+  res.status(200).json({
+    message: 'CivicFix API is running',
+    health: '/api/health',
+  });
+});
+
 app.use('/api/health', healthRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin', adminRoutes);

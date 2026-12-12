@@ -151,8 +151,9 @@ export default function AIAnalysisCard({ aiAnalysis }) {
         </div>
       )}
 
-      <p className="pt-3 border-t border-[#EFEFED] text-[11px] font-medium text-[#5F5E5B] leading-relaxed">
-        AI-generated recommendation – Subject to administrative review.
+      <p className="pt-3 border-t border-[#EFEFED] text-[11px] text-[#9B9A97] leading-relaxed">
+        AI-generated recommendations are preliminary. Final classification and
+        action are subject to administrative review.
       </p>
     </div>
   );
