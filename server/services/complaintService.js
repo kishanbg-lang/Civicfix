@@ -20,6 +20,8 @@ const DEFAULT_PRIORITY = 'Medium';
 const DEFAULT_DEPARTMENT = 'General Administration';
 const PENDING_ALERT_DAYS = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_DATA_URL_LENGTH = 700 * 1024;
+const SAFE_IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const ALLOWED_IMAGE_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 const FIREBASE_STORAGE_HOSTS = new Set([
   'firebasestorage.googleapis.com',
@@ -35,6 +37,24 @@ export function validatePhotoUrl(photoUrl, userId) {
   }
 
   const rawUrl = String(photoUrl).trim();
+  if (rawUrl.startsWith('data:')) {
+    if (!SAFE_IMAGE_DATA_URL.test(rawUrl)) {
+      const err = new Error(
+        'Unsupported photo format. Only JPEG, PNG, and WebP images are allowed.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (rawUrl.length > MAX_DATA_URL_LENGTH) {
+      const err = new Error(
+        'Encoded photo exceeds the maximum allowed size for storage.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    return rawUrl;
+  }
+
   let parsed;
   try {
     parsed = new URL(rawUrl);

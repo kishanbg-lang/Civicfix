@@ -2,12 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ImagePlus, X, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { isStorageConfigured } from '../firebase/firebase.js';
 import { createComplaint, analyzeComplaint } from '../services/complaintService.js';
-import {
-  uploadComplaintPhoto,
-  STORAGE_UNAVAILABLE_MESSAGE,
-} from '../services/storageService.js';
+import { uploadComplaintPhoto } from '../services/storageService.js';
 import { extractApiError } from '../services/api.js';
 import { validateComplaintForm, validateImageFile } from '../utils/validators.js';
 import Sidebar from '../components/Sidebar.jsx';
@@ -44,8 +40,6 @@ export default function ReportComplaint() {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoError, setPhotoError] = useState('');
-  const [storageUnavailable, setStorageUnavailable] = useState(!isStorageConfigured);
-  const [photoSkippedNotice, setPhotoSkippedNotice] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -100,23 +94,9 @@ export default function ReportComplaint() {
 
     try {
       let photoUrl = null;
-      setPhotoSkippedNotice('');
-      if (photoFile && !storageUnavailable) {
+      if (photoFile) {
         setLoadingStage('uploading');
-        try {
-          photoUrl = await uploadComplaintPhoto(photoFile, user.uid);
-        } catch (uploadErr) {
-          if (uploadErr?.isStorageUnavailable) {
-            setStorageUnavailable(true);
-            clearPhoto();
-            setPhotoSkippedNotice(
-              'Note: Your complaint was saved without the attached photo because Firebase Storage is currently unavailable on this plan.'
-            );
-            photoUrl = null;
-          } else {
-            throw uploadErr;
-          }
-        }
+        photoUrl = await uploadComplaintPhoto(photoFile, user.uid);
       }
 
       setLoadingStage('submitting');
@@ -220,12 +200,6 @@ export default function ReportComplaint() {
                 </Link>
               </div>
             </div>
-
-            {photoSkippedNotice && (
-              <div className="rounded-xl bg-[#FDECC8]/60 border border-[#F6D799] px-4 py-3 text-xs font-medium text-[#9A6700]">
-                {photoSkippedNotice}
-              </div>
-            )}
 
             {loadingStage === 'analyzing' ? (
               <div className="rounded-2xl bg-white border border-[#E5E5E3] p-6">
@@ -376,11 +350,7 @@ export default function ReportComplaint() {
                 Optional Photo Upload (JPG, JPEG, PNG, WebP · Max 5 MB)
               </label>
 
-              {storageUnavailable ? (
-                <div className="rounded-xl border border-[#F6D799] bg-[#FDECC8]/50 px-4 py-3 text-xs text-[#9A6700]">
-                  {STORAGE_UNAVAILABLE_MESSAGE}
-                </div>
-              ) : !photoPreview ? (
+              {!photoPreview ? (
                 <label
                   htmlFor="complaint-photo"
                   className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CFCFC9] bg-[#FBFBFA] px-4 py-6 text-center cursor-pointer hover:bg-[#F7F7F5] transition-colors"
@@ -420,12 +390,6 @@ export default function ReportComplaint() {
 
               {photoError && (
                 <p className="text-xs text-[#A5382B]">{photoError}</p>
-              )}
-
-              {!storageUnavailable && (
-                <p className="text-[11px] text-[#5F5E5B]">
-                  Photo upload is optional. If Firebase Storage is unavailable on the current plan, you can still submit your complaint without a photo.
-                </p>
               )}
             </div>
 

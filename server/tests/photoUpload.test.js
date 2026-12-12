@@ -135,6 +135,14 @@ describe('Complaint Photo Upload & Validation', () => {
       () => validatePhotoUrl('https://evil.example.com/photo.jpg', 'citizen_1'),
       (err) => err.statusCode === 400
     );
+
+    const validDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    assert.equal(validatePhotoUrl(validDataUrl, 'citizen_1'), validDataUrl);
+
+    assert.throws(
+      () => validatePhotoUrl('data:image/svg+xml;base64,PHN2Zz4=', 'citizen_1'),
+      (err) => err.statusCode === 400
+    );
   });
 
   it('3. Enforces 5 MB upload size limit and safe MIME types in storage.rules & client storageService', () => {
