@@ -61,10 +61,11 @@ CivicFix uses Google Gemini on the backend to automate initial civic complaint t
 ```
 
 ## 5. How Gemini Analyzes Complaints & Similar Issue Detection
-1. `geminiService.js` retrieves recent **unresolved** complaints (`Submitted`, `In Review`, `In Progress`) from Firestore.
-2. It sends the new complaint's `title`, `description`, `location`, allowed enum values, and unresolved candidates to Gemini.
-3. The server parses the JSON output and validates every field against `ALLOWED_CATEGORIES`, `ALLOWED_PRIORITIES`, and `ALLOWED_DEPARTMENTS`, plus verifies that any `similarComplaintIds` exist in the Firestore candidate list.
-4. **No Auto-Rejection**: Similar complaints are surfaced in `similarComplaints` for staff visibility, never used to automatically reject a citizen's submission.
+1. `geminiService.js` (`fetchUnresolvedCandidateComplaints`) retrieves up to **25** recent **unresolved** complaints (`Submitted`, `Under Review`, `In Review`, `Assigned`, `In Progress`) from Firestore, explicitly excluding `Resolved` and `Rejected` complaints.
+2. **Privacy**: Only non-PII triage fields (`complaintId`, `title`, `description`, `category`, `status`, `location`) are sent to Gemini—never citizen UIDs, names, emails, or personal details.
+3. The server parses the JSON output and validates every field against `ALLOWED_CATEGORIES`, `ALLOWED_PRIORITIES`, and `ALLOWED_DEPARTMENTS`, plus verifies that any `similarComplaintIds` exist in the unresolved candidate list.
+4. Each returned match in `aiAnalysis.similarComplaints` contains `{ complaintId, title, category, location, status, similarityReason }`.
+5. **Warning Only (No Auto-Rejection)**: Similar complaints are surfaced in `aiAnalysis.similarComplaints` as an advisory warning for staff/citizens and are never used to automatically reject a citizen's submission.
 
 ## 6. How the Application Uses the AI Result
 When a citizen submits a complaint via `POST /api/complaints`:

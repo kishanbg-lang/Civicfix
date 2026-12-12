@@ -31,7 +31,14 @@ export const ALLOWED_DEPARTMENTS = [
   'General Administration',
 ];
 
-const UNRESOLVED_STATUSES = ['Submitted', 'In Review', 'In Progress'];
+const UNRESOLVED_STATUSES = [
+  'Submitted',
+  'Under Review',
+  'In Review',
+  'Assigned',
+  'In Progress',
+];
+const MAX_CANDIDATE_COMPLAINTS = 25;
 const COMPLAINTS_COLLECTION = 'complaints';
 
 const ANALYSIS_RESPONSE_SCHEMA = {
@@ -97,32 +104,37 @@ const ANALYSIS_RESPONSE_SCHEMA = {
 
 /**
  * Fetches recent unresolved complaints from Firestore for duplicate/similarity detection.
- * Returns an empty array if Firebase Admin is not configured or query fails.
+ * Excludes Resolved/Rejected complaints and strips all citizen PII.
  */
-async function fetchUnresolvedCandidateComplaints(limit = 25) {
-  if (!isFirebaseAdminConfigured()) {
+export async function fetchUnresolvedCandidateComplaints(
+  limit = MAX_CANDIDATE_COMPLAINTS,
+  dbOverride = null
+) {
+  if (!dbOverride && !isFirebaseAdminConfigured()) {
     return [];
   }
 
   try {
-    const db = getFirestoreDb();
+    const db = dbOverride || getFirestoreDb();
     const snapshot = await db
       .collection(COMPLAINTS_COLLECTION)
       .where('status', 'in', UNRESOLVED_STATUSES)
       .limit(limit)
       .get();
 
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        complaintId: data.complaintId || doc.id,
-        title: data.title || '',
-        description: data.description || '',
-        category: data.category || '',
-        status: data.status || 'Submitted',
-        location: data.location?.address || '',
-      };
-    });
+    return snapshot.docs
+      .map((doc) => {
+        const data = doc.data();
+        return {
+          complaintId: data.complaintId || doc.id,
+          title: String(data.title || '').slice(0, 150),
+          description: String(data.description || '').slice(0, 300),
+          category: data.category || '',
+          status: data.status || 'Submitted',
+          location: data.location?.address || '',
+        };
+      })
+      .filter((c) => UNRESOLVED_STATUSES.includes(c.status));
   } catch {
     return [];
   }
@@ -187,6 +199,7 @@ function normalizeAnalysisResult(raw, candidates) {
             complaintId: matched.complaintId,
             title: matched.title,
             category: matched.category,
+            location: matched.location,
             status: matched.status,
             similarityReason: String(
               item.similarityReason || 'Similar unresolved issue'
@@ -224,6 +237,8 @@ export async function analyzeComplaint(
   let location;
   let category;
   let existingComplaints;
+  let dbOverride = null;
+  let geminiClientOverride = null;
 
   if (
     titleOrParams &&
@@ -236,6 +251,8 @@ export async function analyzeComplaint(
       location = null,
       category = '',
       existingComplaints = null,
+      db: dbOverride = null,
+      geminiClient: geminiClientOverride = null,
     } = titleOrParams);
   } else {
     title = titleOrParams;
@@ -243,6 +260,8 @@ export async function analyzeComplaint(
     location = locationArg;
     category = optionsArg?.category || '';
     existingComplaints = optionsArg?.existingComplaints || null;
+    dbOverride = optionsArg?.db || null;
+    geminiClientOverride = optionsArg?.geminiClient || null;
   }
 
   if (!title || !String(title).trim() || !description || !String(description).trim()) {
@@ -253,11 +272,11 @@ export async function analyzeComplaint(
     throw error;
   }
 
-  const ai = getGeminiClient();
+  const ai = geminiClientOverride || getGeminiClient();
   const model = getGeminiModelName();
   const candidates = Array.isArray(existingComplaints)
     ? existingComplaints
-    : await fetchUnresolvedCandidateComplaints();
+    : await fetchUnresolvedCandidateComplaints(MAX_CANDIDATE_COMPLAINTS, dbOverride);
 
   const prompt = buildPrompt({
     title: String(title).trim(),

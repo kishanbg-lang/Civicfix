@@ -176,6 +176,7 @@ export async function createComplaint({
         description: cleanDescription,
         category: cleanCategory,
         location: normalizedLocation,
+        db: dbOverride,
       });
       assignedPriority = aiAnalysis.priority || DEFAULT_PRIORITY;
       assignedDepartment = aiAnalysis.department || DEFAULT_DEPARTMENT;
