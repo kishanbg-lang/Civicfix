@@ -31,10 +31,19 @@ export async function createComplaintHandler(req, res, next) {
 
 export async function getMyComplaintsHandler(req, res, next) {
   try {
-    const complaints = await getMyComplaints(req.user.uid);
+    const { page, limit } = req.query;
+    const result = await getMyComplaints(req.user.uid, { page, limit });
     return res.status(200).json({
-      complaints,
-      count: complaints.length,
+      complaints: result.complaints,
+      count: result.complaints.length,
+      total: result.total,
+      ...(result.page !== undefined
+        ? {
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+          }
+        : {}),
     });
   } catch (err) {
     return next(err);

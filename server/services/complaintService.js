@@ -159,10 +159,13 @@ export async function createComplaint({
 }
 
 /**
- * Returns all complaints submitted by the given user, newest first.
+ * Returns complaints submitted by the given user, newest first, with optional pagination.
  */
-export async function getMyComplaints(userId, dbOverride = null) {
-  const db = dbOverride || getFirestoreDb();
+export async function getMyComplaints(userId, optionsOrDb = {}, dbOverride = null) {
+  const isDbLike = optionsOrDb && typeof optionsOrDb.collection === 'function';
+  const options = isDbLike ? {} : optionsOrDb || {};
+  const db = isDbLike ? optionsOrDb : dbOverride || getFirestoreDb();
+
   const snapshot = await db
     .collection(COMPLAINTS_COLLECTION)
     .where('userId', '==', userId)
@@ -176,7 +179,27 @@ export async function getMyComplaints(userId, dbOverride = null) {
     (b.createdAt || '').localeCompare(a.createdAt || '')
   );
 
-  return complaints;
+  const total = complaints.length;
+  const hasPagination =
+    options.page !== undefined || options.limit !== undefined;
+
+  if (!hasPagination) {
+    return { complaints, total };
+  }
+
+  const limit = Math.min(Math.max(Number.parseInt(options.limit, 10) || 10, 1), 100);
+  const page = Math.max(Number.parseInt(options.page, 10) || 1, 1);
+  const totalPages = Math.max(Math.ceil(total / limit), 1);
+  const offset = (page - 1) * limit;
+  const paginated = complaints.slice(offset, offset + limit);
+
+  return {
+    complaints: paginated,
+    total,
+    page,
+    limit,
+    totalPages,
+  };
 }
 
 /**

@@ -123,8 +123,12 @@ function createTestApp(db, tokenMap) {
 
   app.get('/api/complaints/my', verifyAuth, async (req, res, next) => {
     try {
-      const complaints = await getMyComplaints(req.user.uid, db);
-      res.status(200).json({ complaints, count: complaints.length });
+      const result = await getMyComplaints(req.user.uid, req.query, db);
+      res.status(200).json({
+        complaints: result.complaints,
+        count: result.complaints.length,
+        total: result.total,
+      });
     } catch (err) {
       next(err);
     }

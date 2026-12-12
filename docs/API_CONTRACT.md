@@ -149,6 +149,10 @@ Creates a new complaint for the authenticated user (`req.user.uid`).
 ### `GET /api/complaints/my`
 Returns all complaints belonging to the authenticated user (`userId == req.user.uid`), ordered by `createdAt` descending.
 
+**Optional Query Parameters (Pagination):**
+- `page` (number, 1-indexed)
+- `limit` (number, 1–100)
+
 **Response `200 OK`:**
 ```json
 {
@@ -157,9 +161,9 @@ Returns all complaints belonging to the authenticated user (`userId == req.user.
       "complaintId": "abc123xyz",
       "userId": "uid_citizen_1",
       "title": "Large pothole near Main Street intersection",
-      "category": "Potholes",
+      "category": "Road/Pothole",
       "priority": "High",
-      "department": "Roads & Public Works",
+      "department": "Public Works",
       "status": "Submitted",
       "location": {
         "address": "120 Main St, Downtown",
@@ -173,9 +177,11 @@ Returns all complaints belonging to the authenticated user (`userId == req.user.
       "updatedAt": "2026-12-12T04:20:00.000Z"
     }
   ],
-  "count": 1
+  "count": 1,
+  "total": 1
 }
 ```
+*(When `page` or `limit` is supplied, the response also includes `page`, `limit`, and `totalPages`.)*
 
 **Error Responses:**
 - `401 Unauthorized`: Missing or invalid Firebase ID token.
