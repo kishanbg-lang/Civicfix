@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import admin from 'firebase-admin';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { env } from './env.js';
 
 let firebaseApp = null;
@@ -15,12 +17,12 @@ function resolveCredential() {
     const resolvedPath = path.resolve(process.cwd(), env.firebaseServiceAccountPath);
     if (fs.existsSync(resolvedPath)) {
       const serviceAccount = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-      return admin.credential.cert(serviceAccount);
+      return cert(serviceAccount);
     }
   }
 
   if (env.firebaseProjectId && env.firebaseClientEmail && env.firebasePrivateKey) {
-    return admin.credential.cert({
+    return cert({
       projectId: env.firebaseProjectId,
       clientEmail: env.firebaseClientEmail,
       privateKey: env.firebasePrivateKey,
@@ -31,7 +33,7 @@ function resolveCredential() {
 }
 
 export function isFirebaseAdminConfigured() {
-  return admin.apps.length > 0 || resolveCredential() !== null;
+  return getApps().length > 0 || resolveCredential() !== null;
 }
 
 /**
@@ -43,8 +45,9 @@ export function getFirebaseAdminApp() {
     return firebaseApp;
   }
 
-  if (admin.apps.length > 0) {
-    firebaseApp = admin.apps[0];
+  const existingApps = getApps();
+  if (existingApps.length > 0) {
+    firebaseApp = existingApps[0];
     return firebaseApp;
   }
 
@@ -57,7 +60,7 @@ export function getFirebaseAdminApp() {
     throw error;
   }
 
-  firebaseApp = admin.initializeApp({
+  firebaseApp = initializeApp({
     credential,
     storageBucket: env.firebaseStorageBucket || undefined,
   });
@@ -66,15 +69,15 @@ export function getFirebaseAdminApp() {
 }
 
 export function getFirestoreDb() {
-  return getFirebaseAdminApp().firestore();
+  return getFirestore(getFirebaseAdminApp());
 }
 
 export function getFirebaseAuth() {
-  return getFirebaseAdminApp().auth();
+  return getAuth(getFirebaseAdminApp());
 }
 
 export function getStorageBucket() {
-  return getFirebaseAdminApp().storage().bucket();
+  return getStorage(getFirebaseAdminApp()).bucket();
 }
 
-export { admin, FieldValue, Timestamp };
+export { FieldValue, Timestamp };

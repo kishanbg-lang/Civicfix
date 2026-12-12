@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../server.js';
+import { env } from '../config/env.js';
 import { requireAdmin } from '../middleware/authMiddleware.js';
 import {
   normalizeLocation,
@@ -203,13 +204,19 @@ describe('Gemini AI service configuration guard', () => {
   });
 
   it('throws 503 when GEMINI_API_KEY is not configured (no fake AI)', async () => {
-    await assert.rejects(
-      () =>
-        analyzeComplaint({
-          title: 'Pothole',
-          description: 'Large pothole on Oak St',
-        }),
-      (err) => err.statusCode === 503 && /GEMINI_API_KEY/.test(err.message)
-    );
+    const originalKey = env.geminiApiKey;
+    env.geminiApiKey = '';
+    try {
+      await assert.rejects(
+        () =>
+          analyzeComplaint({
+            title: 'Pothole',
+            description: 'Large pothole on Oak St',
+          }),
+        (err) => err.statusCode === 503 && /GEMINI_API_KEY/.test(err.message)
+      );
+    } finally {
+      env.geminiApiKey = originalKey;
+    }
   });
 });
