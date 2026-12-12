@@ -16,6 +16,24 @@ Error responses use a consistent JSON shape:
 
 ---
 
+## Authentication & Authorization Requirements
+
+1. **Firebase ID Token Verification (`verifyAuthToken`)**:
+   - Every protected endpoint requires `Authorization: Bearer <firebase_id_token>`.
+   - Tokens are verified server-side via Firebase Admin Auth (`getFirebaseAuth().verifyIdToken(token)`).
+   - Missing, malformed, invalid, or expired tokens return `401 Unauthorized`.
+2. **Trusted Role Resolution**:
+   - User roles (`"citizen"` or `"admin"`) are resolved exclusively from **trusted server-side sources**: Firebase Auth custom claims (`role === "admin"` or `admin === true`) or the Firestore `users/{uid}` document.
+   - Client-supplied `role` fields in request bodies or custom headers are **always ignored**.
+   - Public registration creates `"citizen"` accounts only; `"admin"` accounts must be provisioned directly in Firebase Auth custom claims or Firestore `users/{uid}`.
+3. **Citizen Boundaries**:
+   - Citizens can only create complaints under their own verified `uid`, list their own complaints (`GET /api/complaints/my`), and read individual complaints they own (`GET /api/complaints/:id` returns `403 Forbidden` otherwise).
+   - Citizens cannot set or modify `status`, `priority`, `department`, `userId`, `aiAnalysis`, or `statusHistory`.
+4. **Admin Boundaries (`requireAdmin`)**:
+   - `GET /api/admin/complaints` and `PATCH /api/complaints/:id/status` require `req.user.role === "admin"`, returning `403 Forbidden` for non-admin users.
+
+---
+
 ## Endpoints Overview
 
 | Method | Endpoint | Auth | Role | Description |

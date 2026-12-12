@@ -78,6 +78,7 @@ export async function createComplaint({
   category,
   location,
   photoUrl,
+  db: dbOverride = null,
 }) {
   if (!title || !String(title).trim()) {
     const err = new Error('Complaint title is required.');
@@ -119,7 +120,7 @@ export async function createComplaint({
     }
   }
 
-  const db = getFirestoreDb();
+  const db = dbOverride || getFirestoreDb();
   const docRef = db.collection(COMPLAINTS_COLLECTION).doc();
   const nowIso = new Date().toISOString();
 
@@ -160,8 +161,8 @@ export async function createComplaint({
 /**
  * Returns all complaints submitted by the given user, newest first.
  */
-export async function getMyComplaints(userId) {
-  const db = getFirestoreDb();
+export async function getMyComplaints(userId, dbOverride = null) {
+  const db = dbOverride || getFirestoreDb();
   const snapshot = await db
     .collection(COMPLAINTS_COLLECTION)
     .where('userId', '==', userId)
@@ -181,8 +182,8 @@ export async function getMyComplaints(userId) {
 /**
  * Fetches a single complaint by ID, enforcing citizen ownership or admin role.
  */
-export async function getComplaintById(complaintId, user) {
-  const db = getFirestoreDb();
+export async function getComplaintById(complaintId, user, dbOverride = null) {
+  const db = dbOverride || getFirestoreDb();
   const doc = await db.collection(COMPLAINTS_COLLECTION).doc(complaintId).get();
 
   if (!doc.exists) {
@@ -204,8 +205,8 @@ export async function getComplaintById(complaintId, user) {
 /**
  * Admin-only: lists all complaints with optional status, priority, category, and department filters.
  */
-export async function listAllComplaintsAdmin(filters = {}) {
-  const db = getFirestoreDb();
+export async function listAllComplaintsAdmin(filters = {}, dbOverride = null) {
+  const db = dbOverride || getFirestoreDb();
   const snapshot = await db
     .collection(COMPLAINTS_COLLECTION)
     .orderBy('createdAt', 'desc')
@@ -238,7 +239,8 @@ export async function listAllComplaintsAdmin(filters = {}) {
 export async function updateComplaintStatus(
   complaintId,
   adminUser,
-  { status, priority, department, note }
+  { status, priority, department, note },
+  dbOverride = null
 ) {
   if (!status || !VALID_STATUSES.includes(status)) {
     const err = new Error(
@@ -256,7 +258,7 @@ export async function updateComplaintStatus(
     throw err;
   }
 
-  const db = getFirestoreDb();
+  const db = dbOverride || getFirestoreDb();
   const docRef = db.collection(COMPLAINTS_COLLECTION).doc(complaintId);
   const doc = await docRef.get();
 
