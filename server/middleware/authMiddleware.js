@@ -1,15 +1,114 @@
+import {
+  getFirebaseAuth,
+  getFirestoreDb,
+  FieldValue,
+} from '../config/firebaseAdmin.js';
+
+const USERS_COLLECTION = 'users';
+
 /**
- * Placeholder authentication middleware.
- * Will verify Firebase ID tokens using Firebase Admin Auth in upcoming milestones.
+ * Resolves the authenticated user's profile and role from Firestore `users/{uid}`,
+ * creating a default citizen record if one does not exist yet.
  */
-export async function verifyAuthToken(req, res, next) {
-  return res.status(501).json({
-    error: 'Authentication middleware is not implemented yet.',
-  });
+async function resolveUserProfile(decodedToken) {
+  const db = getFirestoreDb();
+  const userRef = db.collection(USERS_COLLECTION).doc(decodedToken.uid);
+  const snapshot = await userRef.get();
+
+  const claimIsAdmin =
+    decodedToken.role === 'admin' || decodedToken.admin === true;
+
+  if (snapshot.exists) {
+    const data = snapshot.data();
+    const role = claimIsAdmin || data.role === 'admin' ? 'admin' : 'citizen';
+
+    return {
+      uid: decodedToken.uid,
+      name: data.name || decodedToken.name || 'Citizen',
+      email: data.email || decodedToken.email || '',
+      role,
+    };
+  }
+
+  const newUser = {
+    uid: decodedToken.uid,
+    name: decodedToken.name || decodedToken.email?.split('@')[0] || 'Citizen',
+    email: decodedToken.email || '',
+    role: claimIsAdmin ? 'admin' : 'citizen',
+    createdAt: FieldValue.serverTimestamp(),
+  };
+
+  await userRef.set(newUser);
+
+  return {
+    uid: newUser.uid,
+    name: newUser.name,
+    email: newUser.email,
+    role: newUser.role,
+  };
 }
 
+/**
+ * Verifies the Firebase ID token from `Authorization: Bearer <token>`
+ * and attaches `req.user` (`{ uid, name, email, role }`).
+ */
+export async function verifyAuthToken(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        error: 'Authorization header with Bearer token is required.',
+      });
+    }
+
+    const idToken = authHeader.slice('Bearer '.length).trim();
+    if (!idToken) {
+      return res.status(401).json({
+        error: 'Firebase ID token is missing.',
+      });
+    }
+
+    let auth;
+    try {
+      auth = getFirebaseAuth();
+    } catch (configError) {
+      return res.status(configError.statusCode || 503).json({
+        error: configError.message,
+      });
+    }
+
+    let decodedToken;
+    try {
+      decodedToken = await auth.verifyIdToken(idToken);
+    } catch {
+      return res.status(401).json({
+        error: 'Invalid or expired Firebase ID token.',
+      });
+    }
+
+    req.user = await resolveUserProfile(decodedToken);
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Requires the authenticated user to have the `admin` role.
+ * Must be used after `verifyAuthToken`.
+ */
 export function requireAdmin(req, res, next) {
-  return res.status(501).json({
-    error: 'Admin role verification middleware is not implemented yet.',
-  });
+  if (!req.user) {
+    return res.status(401).json({
+      error: 'Authentication is required.',
+    });
+  }
+
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({
+      error: 'Admin authorization is required for this operation.',
+    });
+  }
+
+  return next();
 }

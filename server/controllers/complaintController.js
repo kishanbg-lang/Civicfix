@@ -1,11 +1,87 @@
-export function listComplaintsHandler(req, res) {
-  res.status(501).json({
-    message: 'GET /api/complaints is a placeholder endpoint. Implementation coming next.',
-  });
+import {
+  createComplaint,
+  getMyComplaints,
+  getComplaintById,
+  listAllComplaintsAdmin,
+  updateComplaintStatus,
+} from '../services/complaintService.js';
+
+export async function createComplaintHandler(req, res, next) {
+  try {
+    const { title, description, category, location, photoUrl } = req.body || {};
+
+    const complaint = await createComplaint({
+      user: req.user,
+      title,
+      description,
+      category,
+      location,
+      photoUrl,
+    });
+
+    return res.status(201).json({
+      message: 'Complaint submitted successfully.',
+      complaint,
+    });
+  } catch (err) {
+    return next(err);
+  }
 }
 
-export function createComplaintHandler(req, res) {
-  res.status(501).json({
-    message: 'POST /api/complaints is a placeholder endpoint. Implementation coming next.',
-  });
+export async function getMyComplaintsHandler(req, res, next) {
+  try {
+    const complaints = await getMyComplaints(req.user.uid);
+    return res.status(200).json({
+      complaints,
+      count: complaints.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getComplaintByIdHandler(req, res, next) {
+  try {
+    const complaint = await getComplaintById(req.params.id, req.user);
+    return res.status(200).json({ complaint });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getAdminComplaintsHandler(req, res, next) {
+  try {
+    const { status, priority, category, department } = req.query;
+    const complaints = await listAllComplaintsAdmin({
+      status,
+      priority,
+      category,
+      department,
+    });
+    return res.status(200).json({
+      complaints,
+      count: complaints.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateComplaintStatusHandler(req, res, next) {
+  try {
+    const { status, priority, department, note } = req.body || {};
+    const complaint = await updateComplaintStatus(req.params.id, req.user, {
+      status,
+      priority,
+      department,
+      note,
+    });
+
+    return res.status(200).json({
+      message: 'Complaint status updated successfully.',
+      complaint,
+    });
+  } catch (err) {
+    return next(err);
+  }
 }

@@ -1,46 +1,71 @@
 # Database Schema (Cloud Firestore)
 
-CivicFix uses a **single Cloud Firestore database** as the source of truth.
+CivicFix uses a **single Cloud Firestore database** as the source of truth, alongside **Firebase Authentication** for identity and **Firebase Storage** for complaint photos.
+
+This schema is the authoritative contract for all team members (Frontend, Backend, and AI/Admin). Do not invent additional top-level collections or rename fields without updating this document.
+
+---
 
 ## Collections
 
 ### 1. `users`
 Document ID: `uid` (matches Firebase Authentication UID)
 
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `uid` | `string` | Firebase Auth UID |
-| `name` | `string` | Full name of user |
-| `email` | `string` | User email address |
-| `role` | `string` | `"citizen"` or `"admin"` |
-| `department` | `string \| null` | Assigned municipal department (for admins/staff) |
-| `createdAt` | `timestamp` | Account creation time |
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `uid` | `string` | Yes | Firebase Auth UID |
+| `name` | `string` | Yes | Full display name of the user |
+| `email` | `string` | Yes | User email address |
+| `role` | `string` | Yes | `"citizen"` (default) or `"admin"` |
+| `createdAt` | `timestamp` | Yes | Account creation timestamp |
+
+---
 
 ### 2. `complaints`
-Document ID: Auto-generated Firestore ID
+Document ID: Auto-generated Firestore ID (also stored as `complaintId`)
 
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `complaintId` | `string` | Yes | Firestore document ID |
+| `userId` | `string` | Yes | Firebase Auth UID of the submitting citizen (`users/{uid}`) |
+| `title` | `string` | Yes | Short summary title of the civic issue |
+| `description` | `string` | Yes | Detailed description provided by the citizen |
+| `category` | `string` | Yes | Issue category (e.g. `"Potholes"`, `"Garbage"`, `"Water Leakage"`, `"Streetlight Failures"`, `"Drainage Issues"`, `"Public Safety"`, `"Other"`) |
+| `priority` | `string` | Yes | `"Low"` \| `"Medium"` \| `"High"` \| `"Critical"` (assigned by AI/Admin; never writable by citizens) |
+| `department` | `string` | Yes | Assigned municipal department (e.g. `"Roads & Public Works"`, `"Sanitation"`, `"Water Supply"`, `"Electrical"`, `"Stormwater & Drainage"`, `"General Administration"`) |
+| `status` | `string` | Yes | `"Submitted"` \| `"In Review"` \| `"In Progress"` \| `"Resolved"` \| `"Rejected"` |
+| `location` | `map` | Yes | `{ address: string, lat: number \| null, lng: number \| null }` |
+| `photoUrl` | `string \| null` | No | Firebase Storage download URL of uploaded evidence photo |
+| `aiAnalysis` | `map \| null` | No | Structured Gemini AI triage output (see schema below) |
+| `statusHistory` | `array<map>` | Yes | Ordered audit log of status/triage transitions |
+| `createdAt` | `timestamp` | Yes | Complaint creation timestamp |
+| `updatedAt` | `timestamp` | Yes | Last modification timestamp |
+
+#### `aiAnalysis` Sub-object Schema
 | Field | Type | Description |
 | :--- | :--- | :--- |
-| `title` | `string` | Short title of the issue |
-| `description` | `string` | Detailed citizen description |
-| `category` | `string` | e.g., `"Potholes"`, `"Garbage"`, `"Water Leakage"`, `"Streetlight Failures"`, `"Drainage Issues"` |
-| `status` | `string` | `"Submitted"`, `"In Review"`, `"In Progress"`, `"Resolved"`, `"Rejected"` |
-| `priority` | `string` | `"Low"`, `"Medium"`, `"High"`, `"Critical"` |
-| `department` | `string` | Assigned department (e.g., `"Roads & Public Works"`, `"Sanitation"`, `"Water Supply"`, `"Electrical"`, `"Stormwater & Drainage"`) |
-| `location` | `map` | `{ lat: number, lng: number, address: string }` |
-| `imageUrl` | `string \| null` | Firebase Storage download URL |
-| `citizenId` | `string` | Reference to `users/{uid}` |
-| `aiAnalysis` | `map \| null` | `{ recommendedPriority, recommendedDepartment, summary, analyzedAt, model }` |
-| `adminNotes` | `string` | Latest note from administrator |
-| `createdAt` | `timestamp` | Submission timestamp |
-| `updatedAt` | `timestamp` | Last update timestamp |
+| `category` | `string` | AI-classified issue category |
+| `priority` | `string` | AI-recommended priority (`"Low"` \| `"Medium"` \| `"High"` \| `"Critical"`) |
+| `department` | `string` | AI-recommended municipal department |
+| `summary` | `string` | Concise 1–2 sentence operational summary for municipal staff |
+| `reason` | `string` | Explanation of why the priority and department were chosen |
+| `keywords` | `array<string>` | Extracted key terms from the complaint |
+| `suggestedAction` | `string` | Concrete next step for the assigned department |
+| `similarComplaints` | `array<map>` | Up to 5 related existing complaints: `[{ complaintId, title, category, status, similarityReason }]` |
 
-### 3. `complaints/{complaintId}/statusHistory` (Subcollection)
-Tracks audit history of status transitions.
-
+#### `statusHistory` Item Schema
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `status` | `string` | New status value |
-| `changedBy` | `string` | UID of user/admin who updated the status |
-| `note` | `string` | Optional comment |
-| `timestamp` | `timestamp` | Time of status change |
+| `changedBy` | `string` | UID of the user or admin who triggered the transition |
+| `role` | `string` | `"citizen"` or `"admin"` |
+| `note` | `string` | Optional explanatory note |
+| `timestamp` | `string` | ISO-8601 timestamp of the transition |
+
+---
+
+## Security Rules Summary
+1. All Firestore writes for complaint creation/status updates go through the Express backend using Firebase Admin SDK, or are strictly validated by Firebase Security Rules.
+2. Citizens can only read complaints where `userId == request.auth.uid`.
+3. Citizens cannot modify `priority`, `department`, `status`, `aiAnalysis`, or `statusHistory`.
+4. Only users with `role == "admin"` (via Firebase custom claim or `users/{uid}.role`) can read all complaints or update status/priority/department.

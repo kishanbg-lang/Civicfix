@@ -48,6 +48,17 @@ npm run dev
 
 Frontend dev server: `http://localhost:5173`
 
+## Google Gemini AI Integration
+
+CivicFix uses the official `@google/genai` SDK on the Express backend (`server/config/gemini.js`, `server/services/geminiService.js`) to triage incoming citizen complaints:
+- **Why Gemini is used**: Automatically classifies complaint `category`, `priority`, and `department`, generates a neutral operational `summary`, `reason`, `keywords`, and `suggestedAction`, and flags potentially related unresolved complaints from Firestore.
+- **Configuration**: Set `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-2.5-flash`) in `server/.env`. Never expose `GEMINI_API_KEY` in `client/` or with a `VITE_` prefix.
+- **Endpoints**:
+  - `POST /api/ai/analyze-complaint` — Analyzes `{ title, description, location }` and returns validated structured JSON (`400` on missing fields, `503` if API key is unconfigured, `502` on upstream AI errors).
+  - `POST /api/complaints` — Runs Gemini analysis on submission, preserves the original citizen description, stores the result in `complaints.aiAnalysis`, and never auto-rejects similar complaints. Administrators can override `priority` and `department` via `PATCH /api/complaints/:id/status`.
+
+See [Gemini Integration](docs/GEMINI_INTEGRATION.md) for full request/response examples and security details.
+
 ## Documentation
 
 - [Project Overview](docs/PROJECT_OVERVIEW.md)

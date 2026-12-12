@@ -1,15 +1,306 @@
-/**
- * Placeholder Firestore complaint persistence service.
- * Will use getFirestoreDb() from ../config/firebaseAdmin.js.
- */
-export async function listComplaints() {
-  const error = new Error('Complaint listing service is not implemented yet.');
-  error.statusCode = 501;
-  throw error;
+import { getFirestoreDb, FieldValue } from '../config/firebaseAdmin.js';
+import { isGeminiConfigured } from '../config/gemini.js';
+import { analyzeComplaint } from './geminiService.js';
+
+const COMPLAINTS_COLLECTION = 'complaints';
+
+export const VALID_STATUSES = [
+  'Submitted',
+  'In Review',
+  'In Progress',
+  'Resolved',
+  'Rejected',
+];
+
+export const VALID_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+
+const DEFAULT_PRIORITY = 'Medium';
+const DEFAULT_DEPARTMENT = 'General Administration';
+
+function toIsoString(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return null;
 }
 
-export async function createComplaint() {
-  const error = new Error('Complaint creation service is not implemented yet.');
-  error.statusCode = 501;
-  throw error;
+export function normalizeLocation(location) {
+  if (!location) {
+    return { address: '', lat: null, lng: null };
+  }
+
+  if (typeof location === 'string') {
+    return { address: location.trim(), lat: null, lng: null };
+  }
+
+  const lat = Number(location.lat);
+  const lng = Number(location.lng);
+
+  return {
+    address: String(location.address || '').trim(),
+    lat: location.lat !== null && location.lat !== undefined && Number.isFinite(lat) ? lat : null,
+    lng: location.lng !== null && location.lng !== undefined && Number.isFinite(lng) ? lng : null,
+  };
+}
+
+export function serializeComplaint(data, fallbackId = null) {
+  return {
+    complaintId: data.complaintId || fallbackId,
+    userId: data.userId,
+    title: data.title,
+    description: data.description,
+    category: data.category,
+    priority: data.priority,
+    department: data.department,
+    status: data.status,
+    location: normalizeLocation(data.location),
+    photoUrl: data.photoUrl || null,
+    aiAnalysis: data.aiAnalysis || null,
+    statusHistory: Array.isArray(data.statusHistory) ? data.statusHistory : [],
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+/**
+ * Creates a new complaint in Firestore `complaints`.
+ * Citizens cannot set status, priority, department, userId, aiAnalysis, or statusHistory.
+ */
+export async function createComplaint({
+  user,
+  title,
+  description,
+  category,
+  location,
+  photoUrl,
+}) {
+  if (!title || !String(title).trim()) {
+    const err = new Error('Complaint title is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!description || !String(description).trim()) {
+    const err = new Error('Complaint description is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanTitle = String(title).trim();
+  const cleanDescription = String(description).trim();
+  const cleanCategory = category ? String(category).trim() : '';
+  const normalizedLocation = normalizeLocation(location);
+  const cleanPhotoUrl = photoUrl ? String(photoUrl).trim() : null;
+
+  let aiAnalysis = null;
+  let assignedPriority = DEFAULT_PRIORITY;
+  let assignedDepartment = DEFAULT_DEPARTMENT;
+  let assignedCategory = cleanCategory || 'Other';
+
+  if (isGeminiConfigured()) {
+    try {
+      aiAnalysis = await analyzeComplaint({
+        title: cleanTitle,
+        description: cleanDescription,
+        category: cleanCategory,
+        location: normalizedLocation,
+      });
+      assignedPriority = aiAnalysis.priority || DEFAULT_PRIORITY;
+      assignedDepartment = aiAnalysis.department || DEFAULT_DEPARTMENT;
+      if (!cleanCategory && aiAnalysis.category) {
+        assignedCategory = aiAnalysis.category;
+      }
+    } catch (aiErr) {
+      console.warn('Gemini analysis skipped during complaint creation:', aiErr.message);
+    }
+  }
+
+  const db = getFirestoreDb();
+  const docRef = db.collection(COMPLAINTS_COLLECTION).doc();
+  const nowIso = new Date().toISOString();
+
+  const initialHistoryEntry = {
+    status: 'Submitted',
+    changedBy: user.uid,
+    role: user.role || 'citizen',
+    note: 'Complaint submitted by citizen.',
+    timestamp: nowIso,
+  };
+
+  const documentData = {
+    complaintId: docRef.id,
+    userId: user.uid,
+    title: cleanTitle,
+    description: cleanDescription,
+    category: assignedCategory,
+    priority: assignedPriority,
+    department: assignedDepartment,
+    status: 'Submitted',
+    location: normalizedLocation,
+    photoUrl: cleanPhotoUrl,
+    aiAnalysis,
+    statusHistory: [initialHistoryEntry],
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  await docRef.set(documentData);
+
+  return serializeComplaint({
+    ...documentData,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+}
+
+/**
+ * Returns all complaints submitted by the given user, newest first.
+ */
+export async function getMyComplaints(userId) {
+  const db = getFirestoreDb();
+  const snapshot = await db
+    .collection(COMPLAINTS_COLLECTION)
+    .where('userId', '==', userId)
+    .get();
+
+  const complaints = snapshot.docs.map((doc) =>
+    serializeComplaint(doc.data(), doc.id)
+  );
+
+  complaints.sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+
+  return complaints;
+}
+
+/**
+ * Fetches a single complaint by ID, enforcing citizen ownership or admin role.
+ */
+export async function getComplaintById(complaintId, user) {
+  const db = getFirestoreDb();
+  const doc = await db.collection(COMPLAINTS_COLLECTION).doc(complaintId).get();
+
+  if (!doc.exists) {
+    const err = new Error(`Complaint "${complaintId}" not found.`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const data = doc.data();
+  if (user.role !== 'admin' && data.userId !== user.uid) {
+    const err = new Error('You do not have permission to access this complaint.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  return serializeComplaint(data, doc.id);
+}
+
+/**
+ * Admin-only: lists all complaints with optional status, priority, category, and department filters.
+ */
+export async function listAllComplaintsAdmin(filters = {}) {
+  const db = getFirestoreDb();
+  const snapshot = await db
+    .collection(COMPLAINTS_COLLECTION)
+    .orderBy('createdAt', 'desc')
+    .get();
+
+  let complaints = snapshot.docs.map((doc) =>
+    serializeComplaint(doc.data(), doc.id)
+  );
+
+  if (filters.status) {
+    complaints = complaints.filter((c) => c.status === filters.status);
+  }
+  if (filters.priority) {
+    complaints = complaints.filter((c) => c.priority === filters.priority);
+  }
+  if (filters.category) {
+    complaints = complaints.filter((c) => c.category === filters.category);
+  }
+  if (filters.department) {
+    complaints = complaints.filter((c) => c.department === filters.department);
+  }
+
+  return complaints;
+}
+
+/**
+ * Admin-only: updates status (and optionally priority, department, and note)
+ * and appends an entry to statusHistory.
+ */
+export async function updateComplaintStatus(
+  complaintId,
+  adminUser,
+  { status, priority, department, note }
+) {
+  if (!status || !VALID_STATUSES.includes(status)) {
+    const err = new Error(
+      `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (priority !== undefined && !VALID_PRIORITIES.includes(priority)) {
+    const err = new Error(
+      `Invalid priority. Must be one of: ${VALID_PRIORITIES.join(', ')}.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const db = getFirestoreDb();
+  const docRef = db.collection(COMPLAINTS_COLLECTION).doc(complaintId);
+  const doc = await docRef.get();
+
+  if (!doc.exists) {
+    const err = new Error(`Complaint "${complaintId}" not found.`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const existing = doc.data();
+  const nowIso = new Date().toISOString();
+  const historyEntry = {
+    status,
+    changedBy: adminUser.uid,
+    role: 'admin',
+    note: note ? String(note).trim() : `Status updated to ${status}.`,
+    timestamp: nowIso,
+  };
+
+  const nextHistory = Array.isArray(existing.statusHistory)
+    ? [...existing.statusHistory, historyEntry]
+    : [historyEntry];
+
+  const updates = {
+    status,
+    statusHistory: nextHistory,
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  if (priority !== undefined) {
+    updates.priority = priority;
+  }
+  if (department !== undefined && String(department).trim()) {
+    updates.department = String(department).trim();
+  }
+
+  await docRef.update(updates);
+
+  return serializeComplaint(
+    {
+      ...existing,
+      ...updates,
+      updatedAt: nowIso,
+    },
+    doc.id
+  );
 }

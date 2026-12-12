@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import admin from 'firebase-admin';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { env } from './env.js';
 
 let firebaseApp = null;
@@ -29,6 +30,10 @@ function resolveCredential() {
   return null;
 }
 
+export function isFirebaseAdminConfigured() {
+  return admin.apps.length > 0 || resolveCredential() !== null;
+}
+
 /**
  * Initializes and returns the singleton Firebase Admin app.
  * Uses a single Firestore database instance across the backend.
@@ -45,9 +50,11 @@ export function getFirebaseAdminApp() {
 
   const credential = resolveCredential();
   if (!credential) {
-    throw new Error(
+    const error = new Error(
       'Firebase Admin credentials are not configured. Set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_PROJECT_ID/CLIENT_EMAIL/PRIVATE_KEY in server/.env.'
     );
+    error.statusCode = 503;
+    throw error;
   }
 
   firebaseApp = admin.initializeApp({
@@ -69,3 +76,5 @@ export function getFirebaseAuth() {
 export function getStorageBucket() {
   return getFirebaseAdminApp().storage().bucket();
 }
+
+export { admin, FieldValue, Timestamp };

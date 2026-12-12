@@ -1,10 +1,36 @@
-# API Contract
+# CivicFix API Contract
 
 Base URL (local development): `http://localhost:5000/api`
 
-All protected endpoints expect `Authorization: Bearer <firebase_id_token>`.
+All protected endpoints require a valid Firebase ID token in the `Authorization` header:
+```http
+Authorization: Bearer <firebase_id_token>
+```
 
-## Health Check (Implemented)
+Error responses use a consistent JSON shape:
+```json
+{
+  "error": "Descriptive error message"
+}
+```
+
+---
+
+## Endpoints Overview
+
+| Method | Endpoint | Auth | Role | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Any | Server health check |
+| `POST` | `/api/complaints` | Required | Citizen / Admin | Submit a new complaint (triggers Gemini AI analysis) |
+| `GET` | `/api/complaints/my` | Required | Citizen / Admin | List complaints submitted by the authenticated user |
+| `GET` | `/api/complaints/:id` | Required | Owner or Admin | Get a single complaint by ID |
+| `GET` | `/api/admin/complaints` | Required | Admin only | List all complaints with optional filters |
+| `PATCH` | `/api/complaints/:id/status` | Required | Admin only | Update complaint status, priority, department, and note |
+| `POST` | `/api/ai/analyze-complaint` | Required | Citizen / Admin | Run Gemini AI triage analysis on complaint text |
+
+---
+
+## 1. Health Check
 
 ### `GET /api/health`
 Checks whether the Express API server is running.
@@ -21,18 +47,282 @@ Checks whether the Express API server is running.
 
 ---
 
-## Planned Endpoints (To Be Implemented)
+## 2. Create Complaint
 
-### Complaints
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/complaints` | Authenticated | List complaints (citizens see their own; admins see all with filters) |
-| `GET` | `/api/complaints/:id` | Authenticated | Fetch single complaint details and status history |
-| `POST` | `/api/complaints` | Citizen | Create a new complaint and trigger Gemini analysis |
-| `PATCH` | `/api/complaints/:id/status` | Admin | Update status, priority, department, and admin notes |
-| `POST` | `/api/complaints/:id/analyze` | Admin | Re-run Gemini AI analysis on a complaint |
+### `POST /api/complaints`
+Creates a new complaint for the authenticated user (`req.user.uid`).
+- Citizens **cannot** set `status`, `priority`, `department`, `userId`, `aiAnalysis`, or `statusHistory`.
+- `status` is always initialized to `"Submitted"`.
+- Gemini AI analysis runs automatically to populate `aiAnalysis`, `priority`, and `department` (falling back to `"Medium"` / `"General Administration"` with `aiAnalysis: null` only if `GEMINI_API_KEY` is not configured or Gemini fails, while recording `aiError` metadata if needed).
 
-### Analytics (Admin)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/analytics/summary` | Admin | Aggregated counts by category, priority, status, and department for Recharts |
+**Request Body:**
+```json
+{
+  "title": "Large pothole near Main Street intersection",
+  "description": "Deep pothole causing vehicles to swerve dangerously near the school crossing.",
+  "category": "Potholes",
+  "location": {
+    "address": "120 Main St, Downtown",
+    "lat": 37.7749,
+    "lng": -122.4194
+  },
+  "photoUrl": "https://firebasestorage.googleapis.com/..."
+}
+```
+- `title` (string, required)
+- `description` (string, required)
+- `category` (string, optional — AI refines/confirms category)
+- `location` (object or string, optional — normalized to `{ address, lat, lng }`)
+- `photoUrl` (string | null, optional)
+
+**Response `201 Created`:**
+```json
+{
+  "message": "Complaint submitted successfully.",
+  "complaint": {
+    "complaintId": "abc123xyz",
+    "userId": "uid_citizen_1",
+    "title": "Large pothole near Main Street intersection",
+    "description": "Deep pothole causing vehicles to swerve dangerously near the school crossing.",
+    "category": "Potholes",
+    "priority": "High",
+    "department": "Roads & Public Works",
+    "status": "Submitted",
+    "location": {
+      "address": "120 Main St, Downtown",
+      "lat": 37.7749,
+      "lng": -122.4194
+    },
+    "photoUrl": "https://firebasestorage.googleapis.com/...",
+    "aiAnalysis": {
+      "category": "Potholes",
+      "priority": "High",
+      "department": "Roads & Public Works",
+      "summary": "Severe pothole near a school crossing on Main Street posing a traffic hazard.",
+      "reason": "High pedestrian and vehicle risk near a school zone.",
+      "keywords": ["pothole", "Main Street", "school crossing", "traffic hazard"],
+      "suggestedAction": "Dispatch road maintenance crew to inspect and patch the asphalt within 48 hours.",
+      "similarComplaints": []
+    },
+    "statusHistory": [
+      {
+        "status": "Submitted",
+        "changedBy": "uid_citizen_1",
+        "role": "citizen",
+        "note": "Complaint submitted by citizen.",
+        "timestamp": "2026-12-12T04:20:00.000Z"
+      }
+    ],
+    "createdAt": "2026-12-12T04:20:00.000Z",
+    "updatedAt": "2026-12-12T04:20:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+- `400 Bad Request`: Missing required fields (`title`, `description`).
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+
+---
+
+## 3. Get My Complaints
+
+### `GET /api/complaints/my`
+Returns all complaints belonging to the authenticated user (`userId == req.user.uid`), ordered by `createdAt` descending.
+
+**Response `200 OK`:**
+```json
+{
+  "complaints": [
+    {
+      "complaintId": "abc123xyz",
+      "userId": "uid_citizen_1",
+      "title": "Large pothole near Main Street intersection",
+      "category": "Potholes",
+      "priority": "High",
+      "department": "Roads & Public Works",
+      "status": "Submitted",
+      "location": {
+        "address": "120 Main St, Downtown",
+        "lat": 37.7749,
+        "lng": -122.4194
+      },
+      "photoUrl": null,
+      "aiAnalysis": { "...": "..." },
+      "statusHistory": [ "..." ],
+      "createdAt": "2026-12-12T04:20:00.000Z",
+      "updatedAt": "2026-12-12T04:20:00.000Z"
+    }
+  ],
+  "count": 1
+}
+```
+
+**Error Responses:**
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+
+---
+
+## 4. Get Single Complaint
+
+### `GET /api/complaints/:id`
+Fetches a single complaint by `complaintId`.
+- Citizens can only access complaints where `complaint.userId === req.user.uid`.
+- Admins can access any complaint.
+
+**Response `200 OK`:**
+```json
+{
+  "complaint": {
+    "complaintId": "abc123xyz",
+    "userId": "uid_citizen_1",
+    "title": "Large pothole near Main Street intersection",
+    "description": "Deep pothole causing vehicles to swerve dangerously near the school crossing.",
+    "category": "Potholes",
+    "priority": "High",
+    "department": "Roads & Public Works",
+    "status": "Submitted",
+    "location": {
+      "address": "120 Main St, Downtown",
+      "lat": 37.7749,
+      "lng": -122.4194
+    },
+    "photoUrl": null,
+    "aiAnalysis": { "...": "..." },
+    "statusHistory": [ "..." ],
+    "createdAt": "2026-12-12T04:20:00.000Z",
+    "updatedAt": "2026-12-12T04:20:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+- `403 Forbidden`: Citizen attempted to access another user's complaint.
+- `404 Not Found`: Complaint ID does not exist.
+
+---
+
+## 5. Admin: List All Complaints
+
+### `GET /api/admin/complaints`
+Admin-only endpoint to list all complaints across all citizens.
+
+**Optional Query Parameters:**
+- `status` (e.g. `Submitted`, `In Review`, `In Progress`, `Resolved`, `Rejected`)
+- `priority` (e.g. `Low`, `Medium`, `High`, `Critical`)
+- `category` (e.g. `Potholes`)
+- `department` (e.g. `Roads & Public Works`)
+
+**Response `200 OK`:**
+```json
+{
+  "complaints": [ "..." ],
+  "count": 12
+}
+```
+
+**Error Responses:**
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+- `403 Forbidden`: Authenticated user does not have `admin` role.
+
+---
+
+## 6. Admin: Update Complaint Status / Triage
+
+### `PATCH /api/complaints/:id/status`
+Admin-only endpoint to update complaint `status`, and optionally override `priority` or `department`, while appending an entry to `statusHistory`.
+
+**Request Body:**
+```json
+{
+  "status": "In Progress",
+  "priority": "Critical",
+  "department": "Roads & Public Works",
+  "note": "Repair crew dispatched to site."
+}
+```
+- `status` (string, required): One of `"Submitted"`, `"In Review"`, `"In Progress"`, `"Resolved"`, `"Rejected"`
+- `priority` (string, optional): One of `"Low"`, `"Medium"`, `"High"`, `"Critical"`
+- `department` (string, optional): Non-empty string
+- `note` (string, optional): Admin comment recorded in `statusHistory`
+
+**Response `200 OK`:**
+```json
+{
+  "message": "Complaint status updated successfully.",
+  "complaint": {
+    "complaintId": "abc123xyz",
+    "status": "In Progress",
+    "priority": "Critical",
+    "department": "Roads & Public Works",
+    "statusHistory": [
+      {
+        "status": "Submitted",
+        "changedBy": "uid_citizen_1",
+        "role": "citizen",
+        "note": "Complaint submitted by citizen.",
+        "timestamp": "2026-12-12T04:20:00.000Z"
+      },
+      {
+        "status": "In Progress",
+        "changedBy": "uid_admin_1",
+        "role": "admin",
+        "note": "Repair crew dispatched to site.",
+        "timestamp": "2026-12-12T05:00:00.000Z"
+      }
+    ],
+    "updatedAt": "2026-12-12T05:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+- `400 Bad Request`: Invalid status or priority value.
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+- `403 Forbidden`: Authenticated user does not have `admin` role.
+- `404 Not Found`: Complaint ID does not exist.
+
+---
+
+## 7. AI: Analyze Complaint
+
+### `POST /api/ai/analyze-complaint`
+Runs Gemini AI analysis on complaint details and returns structured triage recommendations plus similar existing complaints.
+
+**Request Body:**
+```json
+{
+  "title": "Broken streetlight on Elm Avenue",
+  "description": "The streetlight near Elm Ave & 4th St has been completely out for 3 nights.",
+  "category": "Streetlight Failures",
+  "location": {
+    "address": "Elm Ave & 4th St"
+  }
+}
+```
+- `title` (string, required)
+- `description` (string, required)
+- `category` (string, optional)
+- `location` (object or string, optional)
+
+**Response `200 OK`:**
+```json
+{
+  "aiAnalysis": {
+    "category": "Streetlight Failures",
+    "priority": "High",
+    "department": "Electrical",
+    "summary": "Outage of streetlight at Elm Ave & 4th St lasting three nights, creating a nighttime visibility hazard.",
+    "reason": "Prolonged darkness at an intersection increases pedestrian and traffic safety risks.",
+    "keywords": ["streetlight", "outage", "Elm Avenue", "intersection", "safety"],
+    "suggestedAction": "Assign an electrical maintenance crew to inspect the luminaire and power feed.",
+    "similarComplaints": []
+  }
+}
+```
+
+**Error Responses:**
+- `400 Bad Request`: Missing `title` or `description`.
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+- `503 Service Unavailable`: Gemini API key not configured or upstream Gemini error.

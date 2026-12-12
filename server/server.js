@@ -1,21 +1,35 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
 import healthRoutes from './routes/healthRoutes.js';
 import complaintRoutes from './routes/complaintRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
 app.use(cors({ origin: env.clientOrigin }));
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 app.use('/api/health', healthRoutes);
 app.use('/api/complaints', complaintRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/ai', aiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(env.port, () => {
-  console.log(`CivicFix server listening on http://localhost:${env.port}`);
-});
+const isMainModule =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMainModule) {
+  app.listen(env.port, () => {
+    console.log(`CivicFix server listening on http://localhost:${env.port}`);
+  });
+}
+
+export default app;

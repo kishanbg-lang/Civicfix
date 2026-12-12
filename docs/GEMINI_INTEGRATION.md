@@ -1,15 +1,79 @@
 # Google Gemini Integration Guide
 
-## 1. SDK & Security Policy
-- **Official SDK**: `@google/genai` (Node.js backend only).
-- **API Key Security**: `GEMINI_API_KEY` must ONLY exist in `server/.env` and be read by `server/config/env.js`. Never expose it in `client/` or commit it to Git.
-- **No Mock/Fake AI**: If `GEMINI_API_KEY` is missing or an API request fails, the backend must surface an explicit error or mark `aiAnalysis` as pending rather than fabricating AI responses.
+## 1. Why Gemini Is Used
+CivicFix uses Google Gemini on the backend to automate initial civic complaint triage. Instead of requiring municipal staff to manually read every incoming submission before routing it, Gemini analyzes the citizen's title, description, and location to:
+- Classify the issue into an allowed municipal category.
+- Recommend an urgency priority (`Low`, `Medium`, `High`, `Critical`) with a clear justification.
+- Route the issue to the responsible municipal department.
+- Produce a concise operational summary, extracted keywords, and a suggested next action.
+- Detect potentially related unresolved complaints already stored in Firestore.
 
-## 2. Intended Role of Gemini in CivicFix
-When a citizen submits a complaint, `server/services/geminiService.js` will send the complaint `title`, `description`, `category`, and optional location context to Gemini (`gemini-2.5-flash` by default) using structured JSON output to obtain:
-1. `recommendedPriority`: `"Low" | "Medium" | "High" | "Critical"`
-2. `recommendedDepartment`: e.g., `"Roads & Public Works"`, `"Sanitation"`, `"Water Supply"`, `"Electrical"`, `"Stormwater & Drainage"`
-3. `summary`: 1–2 sentence neutral operational summary for municipal staff
+## 2. Model Configuration
+- **SDK**: Official `@google/genai` Node.js SDK (`server/` only).
+- **Client Initialization**: `server/config/gemini.js` initializes the singleton `GoogleGenAI` client using `process.env.GEMINI_API_KEY`.
+- **Default Model**: `gemini-2.5-flash` (configurable via `GEMINI_MODEL` in `server/.env`).
+- **Structured Output**: Calls `ai.models.generateContent` with `responseMimeType: 'application/json'` and a strict `responseSchema` enforcing allowed enums for `category`, `priority`, and `department`.
 
-## 3. Human-in-the-Loop Design
-Gemini's output is stored as a recommendation in `complaints.aiAnalysis`. Administrators can accept or override the priority and department when updating the complaint.
+## 3. API Key Setup & Security
+1. Add your key to `server/.env` (never commit this file; `.env` and `server/.env` are in `.gitignore`):
+   ```env
+   GEMINI_API_KEY=your_actual_api_key
+   GEMINI_MODEL=gemini-2.5-flash
+   PORT=5000
+   ```
+2. **Never** expose `GEMINI_API_KEY` to the React frontend (`client/`) and **never** prefix it with `VITE_`.
+3. All Gemini requests run exclusively on the Express backend.
+
+## 4. Endpoint Details
+
+### `POST /api/ai/analyze-complaint`
+- **Auth**: Requires `Authorization: Bearer <firebase_id_token>`.
+- **Controller**: `server/controllers/aiController.js` (`analyzeComplaintHandler`).
+- **Service**: `server/services/geminiService.js` (`analyzeComplaint`).
+
+**Request Example:**
+```json
+{
+  "title": "Large pothole near Main Street school",
+  "description": "Deep pothole right by the pedestrian crossing causing cars to swerve.",
+  "location": {
+    "address": "120 Main St",
+    "lat": 37.7749,
+    "lng": -122.4194
+  }
+}
+```
+
+**Response `200 OK`:**
+```json
+{
+  "aiAnalysis": {
+    "category": "Road/Pothole",
+    "priority": "High",
+    "department": "Public Works",
+    "summary": "Large pothole near the Main Street school pedestrian crossing causing vehicles to swerve.",
+    "reason": "Possible safety risk to pedestrians and vehicles near a school zone.",
+    "keywords": ["pothole", "school", "Main Street", "pedestrian crossing"],
+    "suggestedAction": "Inspect the road and arrange urgent asphalt repairs.",
+    "similarComplaints": []
+  }
+}
+```
+
+## 5. How Gemini Analyzes Complaints & Similar Issue Detection
+1. `geminiService.js` retrieves recent **unresolved** complaints (`Submitted`, `In Review`, `In Progress`) from Firestore.
+2. It sends the new complaint's `title`, `description`, `location`, allowed enum values, and unresolved candidates to Gemini.
+3. The server parses the JSON output and validates every field against `ALLOWED_CATEGORIES`, `ALLOWED_PRIORITIES`, and `ALLOWED_DEPARTMENTS`, plus verifies that any `similarComplaintIds` exist in the Firestore candidate list.
+4. **No Auto-Rejection**: Similar complaints are surfaced in `similarComplaints` for staff visibility, never used to automatically reject a citizen's submission.
+
+## 6. How the Application Uses the AI Result
+When a citizen submits a complaint via `POST /api/complaints`:
+- `complaintService.js` calls `analyzeComplaint(...)`.
+- The citizen's original `title` and `description` are preserved untouched.
+- The validated AI response is stored in `complaints.aiAnalysis`, and `priority` / `department` are initialized from the AI recommendation.
+- Administrators retain full human-in-the-loop control and can override `status`, `priority`, and `department` via `PATCH /api/complaints/:id/status`.
+
+## 7. Error Handling & Security
+- **Missing/Blank Input**: Returns `400 Bad Request`.
+- **Missing `GEMINI_API_KEY`**: `getGeminiClient()` throws `503 Service Unavailable` (no fake/mock AI responses are fabricated).
+- **Upstream Gemini Failure / Invalid JSON**: Returns `502 Bad Gateway` on `/api/ai/analyze-complaint`. During `POST /api/complaints`, if Gemini is unavailable, the complaint is still saved with `aiAnalysis: null` and safe defaults (`Medium` / `General Administration`).
