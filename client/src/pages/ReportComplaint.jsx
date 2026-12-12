@@ -109,7 +109,9 @@ export default function ReportComplaint() {
           if (uploadErr?.isStorageUnavailable) {
             setStorageUnavailable(true);
             clearPhoto();
-            setPhotoSkippedNotice(STORAGE_UNAVAILABLE_MESSAGE);
+            setPhotoSkippedNotice(
+              'Note: Your complaint was saved without the attached photo because Firebase Storage is currently unavailable on this plan.'
+            );
             photoUrl = null;
           } else {
             throw uploadErr;
