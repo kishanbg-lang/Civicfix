@@ -23,10 +23,10 @@ CivicFix/
 
 Frontend and backend are independently runnable.
 
-### 1. Configure Environment Variables
+### 1. Run Setup & Configure Environment Variables
 
-- Copy server variables from `.env.example` into `server/.env`.
-- Copy `VITE_*` variables from `.env.example` into `client/.env`.
+- Run `npm run setup` from the repository root to install dependencies and generate `server/.env` and `client/.env` (without overwriting existing files).
+- Fill in your team's Firebase Web SDK config in `client/.env`, `GEMINI_API_KEY` in `server/.env`, and place `serviceAccountKey.json` at `server/config/serviceAccountKey.json`.
 
 ### 2. Run the Backend (`server/`)
 

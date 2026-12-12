@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "CivicFix - Intelligent Public Complaint Management System",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "client:dev": "npm --prefix client run dev",
     "client:build": "npm --prefix client run build",
     "server:dev": "npm --prefix server run dev",
