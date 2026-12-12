@@ -666,7 +666,7 @@ export function AdminSettingsView({
   const [displayName, setDisplayName] = useState(profile?.name || '');
   const [savingName, setSavingName] = useState(false);
 
-  const [currentPassword, setCurrentPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [updatingPassword, setUpdatingPassword] = useState(false);
 
@@ -696,10 +696,14 @@ export function AdminSettingsView({
       toast.error('New password must be at least 6 characters.');
       return;
     }
+    if (newPassword !== confirmPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
     setUpdatingPassword(true);
     try {
-      await changeUserPassword(currentPassword, newPassword);
-      setCurrentPassword('');
+      await changeUserPassword(newPassword);
+      setConfirmPassword('');
       setNewPassword('');
       toast.success('Password updated successfully.');
     } catch (err) {
@@ -806,9 +810,10 @@ export function AdminSettingsView({
           <input
             type="password"
             required
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Current password"
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (min 6 chars)"
             className={`rounded-lg border px-3 py-2 text-sm ${
               darkMode
                 ? 'border-slate-700 bg-slate-900 text-white'
@@ -819,9 +824,9 @@ export function AdminSettingsView({
             type="password"
             required
             minLength={6}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New password (min 6 chars)"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
             className={`rounded-lg border px-3 py-2 text-sm ${
               darkMode
                 ? 'border-slate-700 bg-slate-900 text-white'

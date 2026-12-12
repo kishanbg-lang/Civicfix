@@ -20,8 +20,8 @@ import {
 import { classifyComplaintByRules } from '../../utils/classifyComplaint.js';
 import { findPossibleDuplicates } from '../../utils/duplicateCheck.js';
 import { updateComplaintStatus } from '../../services/complaintService.js';
-import { extractApiError } from '../../services/apiClient.js';
-import AiAnalysisCard from '../AiAnalysisCard.jsx';
+import { extractApiError } from '../../services/api.js';
+import AIAnalysisCard from '../AIAnalysisCard.jsx';
 import { LocationMapPreview } from '../LocationPicker.jsx';
 import DepartmentSelector from './DepartmentSelector.jsx';
 
@@ -162,7 +162,7 @@ export default function ComplaintDetailsModal({
           </div>
 
           {/* Real Google Gemini AI Analysis */}
-          <AiAnalysisCard aiAnalysis={complaint.aiAnalysis} />
+          <AIAnalysisCard aiAnalysis={complaint.aiAnalysis} />
 
           {/* Rule-based Intelligence & Duplicate Detection */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -241,7 +241,11 @@ export default function ComplaintDetailsModal({
                     ` (${complaint.location.lat}, ${complaint.location.lng})`}
                 </span>
               </div>
-              <LocationMapPreview location={complaint.location} height="200px" />
+              <LocationMapPreview
+                lat={complaint.location?.lat}
+                lng={complaint.location?.lng}
+                address={complaint.location?.address}
+              />
             </div>
 
             <div className="rounded-xl border border-slate-200 p-4 space-y-3">

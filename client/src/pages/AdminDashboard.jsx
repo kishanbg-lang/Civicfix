@@ -31,7 +31,7 @@ import {
   getAdminComplaints,
   updateComplaintStatus,
 } from '../services/complaintService.js';
-import { extractApiError } from '../services/apiClient.js';
+import { extractApiError } from '../services/api.js';
 import {
   ALL_CATEGORY_OPTIONS,
   MUNICIPAL_DEPARTMENTS,
@@ -129,7 +129,7 @@ function matchesDateRange(createdAt, dateRange, startDate, endDate) {
 }
 
 export default function AdminDashboard() {
-  const { profile, refreshProfile } = useAuth();
+  const { userProfile: profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
   const [activeSection, setActiveSection] = useState('overview');
