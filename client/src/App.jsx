@@ -7,9 +7,9 @@ import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CitizenDashboard from './pages/CitizenDashboard.jsx';
-import ReportComplaint from './pages/ReportComplaint.jsx';
-import MyComplaints from './pages/MyComplaints.jsx';
-import TrackComplaint from './pages/TrackComplaint.jsx';
+import ReportPage from './pages/ReportPage.jsx';
+import MyComplaintsPage from './pages/MyComplaintsPage.jsx';
+import TrackComplaintPage from './pages/TrackComplaintPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -40,7 +40,7 @@ export default function App() {
             path="/report"
             element={
               <ProtectedRoute>
-                <ReportComplaint />
+                <ReportPage />
               </ProtectedRoute>
             }
           />
@@ -48,7 +48,7 @@ export default function App() {
             path="/submit"
             element={
               <ProtectedRoute>
-                <ReportComplaint />
+                <ReportPage />
               </ProtectedRoute>
             }
           />
@@ -56,7 +56,7 @@ export default function App() {
             path="/my-complaints"
             element={
               <ProtectedRoute>
-                <MyComplaints />
+                <MyComplaintsPage />
               </ProtectedRoute>
             }
           />
@@ -64,7 +64,7 @@ export default function App() {
             path="/track"
             element={
               <ProtectedRoute>
-                <TrackComplaint />
+                <TrackComplaintPage />
               </ProtectedRoute>
             }
           />
@@ -72,7 +72,7 @@ export default function App() {
             path="/complaints/:id"
             element={
               <ProtectedRoute>
-                <TrackComplaint />
+                <TrackComplaintPage />
               </ProtectedRoute>
             }
           />

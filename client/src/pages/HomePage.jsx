@@ -15,21 +15,21 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 const HOW_IT_WORKS = [
   {
-    step: 'Step 1',
+    step: '1',
     title: 'Report',
     description:
       'Citizens submit public complaints with descriptions, photos, and locations.',
     icon: FileText,
   },
   {
-    step: 'Step 2',
+    step: '2',
     title: 'AI Analysis',
     description:
       'Gemini analyzes complaints and recommends categories, priorities, and departments.',
     icon: Sparkles,
   },
   {
-    step: 'Step 3',
+    step: '3',
     title: 'Resolution',
     description:
       'Administrators review reports, assign teams, and update status until resolved.',
@@ -113,15 +113,16 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-14">
-      {/* Hero Section */}
-      <section className="rounded-2xl bg-white border border-[#E5E5E3] p-7 sm:p-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
+      {/* Notion + Figma Inspired Hero Banner */}
+      <section className="rounded-2xl bg-[#F5F2FB] border border-[#E6DFF2] p-7 sm:p-11">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <span className="inline-flex items-center rounded-md bg-[#EFEFED] px-2.5 py-1 text-xs font-medium text-[#5F5E5B]">
-            CivicFix · Intelligent Public Complaint Management
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-white/80 border border-[#E6DFF2] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#5B21B6]">
+            <span>✦</span>
+            <span>Community Reporting · CivicFix</span>
           </span>
 
-          <div className="inline-flex items-center gap-2 rounded-md border border-[#E5E5E3] bg-[#FBFBFA] px-2.5 py-1 text-xs font-medium text-[#5F5E5B]">
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#E6DFF2] bg-white/85 px-2.5 py-1 text-xs font-medium text-[#5F5E5B]">
             <span
               className={`h-2 w-2 rounded-full ${
                 apiStatus === 'online'
@@ -142,39 +143,135 @@ export default function HomePage() {
           </div>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] text-[#191918] leading-[1.12] max-w-3xl">
-          Make Your City Better, One Report at a Time.
-        </h1>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] text-[#191918] leading-[1.12]">
+              Make Your City Better,{' '}
+              <span className="text-[#5B21B6]">One Report at a Time.</span>
+            </h1>
 
-        <p className="mt-4 max-w-2xl text-[15px] sm:text-base text-[#5F5E5B] leading-relaxed">
-          Report public problems, track their progress and help create safer,
-          cleaner communities.
-        </p>
+            <p className="max-w-xl text-[15px] sm:text-base text-[#5F5E5B] leading-relaxed">
+              Report public problems, track their progress and help create
+              safer, cleaner communities. Small reports create big local impact.
+            </p>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link
-            to="/report"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2383E2] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1a73cc] transition-colors"
-          >
-            <span>Report a Complaint</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <Link
+                to="/report"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#191918] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2f2f2d] transition-colors"
+              >
+                <span>Report a Complaint</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
 
-          <Link
-            to={user && !isAdmin ? '/my-complaints' : '/track'}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-white px-5 py-2.5 text-sm font-medium text-[#191918] hover:bg-[#F7F7F5] transition-colors"
-          >
-            Track Your Complaint
-          </Link>
+              <Link
+                to={user && !isAdmin ? '/my-complaints' : '/track'}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#D9D2EB] bg-white px-5 py-2.5 text-sm font-medium text-[#191918] hover:bg-[#FBFBFA] transition-colors"
+              >
+                Track Your Complaint
+              </Link>
 
-          {user && !isAdmin && (
-            <Link
-              to="/dashboard"
-              className="px-3 py-2.5 text-sm font-medium text-[#2383E2] hover:underline"
-            >
-              Open Citizen Dashboard →
-            </Link>
-          )}
+              {user && !isAdmin && (
+                <Link
+                  to="/dashboard"
+                  className="px-3 py-2.5 text-sm font-medium text-[#5B21B6] hover:underline"
+                >
+                  Open Citizen Dashboard →
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Isometric Map & Pin Illustration */}
+          <div className="lg:col-span-5 flex justify-center">
+            <div className="w-full max-w-sm rounded-xl bg-white/80 border border-[#E6DFF2] p-5 shadow-xs">
+              <svg
+                viewBox="0 0 320 200"
+                className="w-full h-auto"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="pinGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#7C3AED" />
+                    <stop offset="100%" stopColor="#5B21B6" />
+                  </linearGradient>
+                </defs>
+                {/* Isometric Map Grid */}
+                <polygon
+                  points="40,145 160,95 280,145 160,185"
+                  fill="#FBFBFA"
+                  stroke="#D9D2EB"
+                  strokeWidth="1.5"
+                />
+                <line
+                  x1="100"
+                  y1="120"
+                  x2="220"
+                  y2="165"
+                  stroke="#E6DFF2"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                />
+                <line
+                  x1="220"
+                  y1="120"
+                  x2="100"
+                  y2="165"
+                  stroke="#E6DFF2"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                />
+                {/* Isometric Building */}
+                <polygon
+                  points="75,125 100,115 100,88 75,98"
+                  fill="#EDE9FE"
+                  stroke="#C4B5FD"
+                  strokeWidth="1.2"
+                />
+                <polygon
+                  points="100,115 122,125 122,98 100,88"
+                  fill="#DDD6FE"
+                  stroke="#C4B5FD"
+                  strokeWidth="1.2"
+                />
+                <polygon
+                  points="75,98 100,88 122,98 97,108"
+                  fill="#FFFFFF"
+                  stroke="#C4B5FD"
+                  strokeWidth="1.2"
+                />
+                {/* Location Pin */}
+                <ellipse cx="165" cy="142" rx="14" ry="6" fill="#DDD6FE" />
+                <path
+                  d="M165 48 C147 48 134 62 134 79 C134 103 165 138 165 138 C165 138 196 103 196 79 C196 62 183 48 165 48 Z"
+                  fill="url(#pinGrad)"
+                />
+                <circle cx="165" cy="79" r="11" fill="#FFFFFF" />
+                {/* Status Check Badge */}
+                <rect
+                  x="210"
+                  y="56"
+                  width="64"
+                  height="36"
+                  rx="8"
+                  fill="#FFFFFF"
+                  stroke="#D9D2EB"
+                  strokeWidth="1.5"
+                />
+                <circle cx="228" cy="74" r="7" fill="#DBEDDB" />
+                <path
+                  d="M225 74 L227.5 76.5 L232 71.5"
+                  fill="none"
+                  stroke="#2B6E44"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <rect x="240" y="69" width="24" height="4" rx="2" fill="#E5E5E3" />
+                <rect x="240" y="76" width="16" height="4" rx="2" fill="#EFEFED" />
+              </svg>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -191,10 +288,10 @@ export default function HomePage() {
           {HOW_IT_WORKS.map(({ step, title, description, icon: Icon }) => (
             <div
               key={step}
-              className="rounded-xl border border-[#E5E5E3] bg-[#F7F7F5] p-6 space-y-3"
+              className="rounded-xl border border-[#E5E5E3] bg-white p-6 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#2383E2] bg-white border border-[#E5E5E3] px-2.5 py-0.5 rounded">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#F5F2FB] border border-[#E6DFF2] text-xs font-bold text-[#5B21B6]">
                   {step}
                 </span>
                 <Icon className="h-4 w-4 text-[#5F5E5B]" />
@@ -218,7 +315,7 @@ export default function HomePage() {
           </h2>
           <Link
             to="/report"
-            className="text-xs font-medium text-[#2383E2] hover:underline"
+            className="text-xs font-medium text-[#5B21B6] hover:underline"
           >
             Submit an issue →
           </Link>
@@ -232,10 +329,10 @@ export default function HomePage() {
               className="group rounded-xl border border-[#E5E5E3] bg-white p-5 transition-all hover:border-[#CFCFC9] hover:bg-[#FBFBFA]"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[15px] font-semibold text-[#191918] group-hover:text-[#2383E2] transition-colors">
+                <h3 className="text-[15px] font-semibold text-[#191918] group-hover:text-[#5B21B6] transition-colors">
                   {category.title}
                 </h3>
-                <ArrowRight className="h-4 w-4 text-[#9B9A97] group-hover:text-[#2383E2] transition-colors" />
+                <ArrowRight className="h-4 w-4 text-[#9B9A97] group-hover:text-[#5B21B6] transition-colors" />
               </div>
               <p className="mt-1.5 text-sm text-[#5F5E5B] leading-relaxed">
                 {category.description}
