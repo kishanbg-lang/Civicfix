@@ -3,6 +3,7 @@ import { storage, isFirebaseConfigured } from '../firebase/firebaseConfig.js';
 import apiClient from './apiClient.js';
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
  * Uploads an evidence photograph to Firebase Storage and returns its download URL.
@@ -16,8 +17,8 @@ export async function uploadComplaintPhoto(file, userId) {
     );
   }
 
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Only image files (PNG, JPG, WebP) are allowed.');
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    throw new Error('Only JPEG, PNG, and WebP images are allowed.');
   }
 
   if (file.size > MAX_PHOTO_BYTES) {
