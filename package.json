@@ -1,0 +1,13 @@
+{
+  "name": "civicfix",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CivicFix - Intelligent Public Complaint Management System",
+  "scripts": {
+    "client:dev": "npm --prefix client run dev",
+    "client:build": "npm --prefix client run build",
+    "server:dev": "npm --prefix server run dev",
+    "server:start": "npm --prefix server run start",
+    "install:all": "npm --prefix client install && npm --prefix server install"
+  }
+}
