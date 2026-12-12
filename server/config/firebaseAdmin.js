@@ -1,10 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { env } from './env.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(__dirname, '..');
 
 let firebaseApp = null;
 
@@ -14,8 +18,12 @@ let firebaseApp = null;
  */
 function resolveCredential() {
   if (env.firebaseServiceAccountPath) {
-    const resolvedPath = path.resolve(process.cwd(), env.firebaseServiceAccountPath);
-    if (fs.existsSync(resolvedPath)) {
+    const candidates = [
+      path.resolve(process.cwd(), env.firebaseServiceAccountPath),
+      path.resolve(SERVER_ROOT, env.firebaseServiceAccountPath),
+    ];
+    const resolvedPath = candidates.find((p) => fs.existsSync(p));
+    if (resolvedPath) {
       const serviceAccount = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
       return cert(serviceAccount);
     }

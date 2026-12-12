@@ -65,7 +65,8 @@ Document ID: Auto-generated Firestore ID (also stored as `complaintId`)
 ---
 
 ## Security Rules Summary
-1. All Firestore writes for complaint creation/status updates go through the Express backend using Firebase Admin SDK, or are strictly validated by Firebase Security Rules.
-2. Citizens can only read complaints where `userId == request.auth.uid`.
-3. Citizens cannot modify `priority`, `department`, `status`, `aiAnalysis`, or `statusHistory`.
-4. Only users with `role == "admin"` (via Firebase custom claim or `users/{uid}.role`) can read all complaints or update status/priority/department.
+1. Authoritative rules are defined in [firestore.rules](../firestore.rules) and [storage.rules](../storage.rules).
+2. All backend Firestore writes use modular `firebase-admin` (`firebase-admin/app`, `firebase-admin/auth`, `firebase-admin/firestore`, `firebase-admin/storage`) via `server/config/firebaseAdmin.js`, using `FieldValue.serverTimestamp()` for `createdAt` and `updatedAt` (serialized to ISO-8601 strings in API responses).
+3. Citizens can only read complaints where `resource.data.userId == request.auth.uid` (both in `firestore.rules` and in `server/services/complaintService.js`).
+4. Citizens cannot modify `priority`, `department`, `status`, `aiAnalysis`, `statusHistory`, or `users/{uid}.role`.
+5. Only users with `role == "admin"` (via Firebase custom claim or `users/{uid}.role`) can read all complaints or update status/priority/department.
