@@ -12,7 +12,16 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
-app.use(cors({ origin: env.clientOrigin }));
+const allowedOrigins = String(env.clientOrigin || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+  })
+);
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/', (req, res) => {
