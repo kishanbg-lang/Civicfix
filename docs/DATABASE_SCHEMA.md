@@ -70,3 +70,4 @@ Document ID: Auto-generated Firestore ID (also stored as `complaintId`)
 3. Citizens can only read complaints where `resource.data.userId == request.auth.uid` (both in `firestore.rules` and in `server/services/complaintService.js`).
 4. Citizens cannot modify `priority`, `department`, `status`, `aiAnalysis`, `statusHistory`, or `users/{uid}.role`.
 5. Only users with `role == "admin"` (via Firebase custom claim or `users/{uid}.role`) can read all complaints or update status/priority/department.
+6. **Photo Storage (`storage.rules`)**: Citizens upload complaint photos directly via Firebase Client SDK to `complaints/{uid}/{fileName}` (restricted to `image/jpeg`, `image/png`, `image/webp`, `<= 5 MB`, and readable only by the owning citizen or an admin). The backend validates `photoUrl` ownership and extension on `POST /api/complaints`.

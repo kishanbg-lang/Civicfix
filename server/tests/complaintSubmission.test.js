@@ -136,7 +136,8 @@ describe('Complaint Submission Workflow (POST /api/complaints)', () => {
           title: 'Large pothole near school',
           description: 'Causing hazards for vehicles and students.',
           location: 'Main Road, Mysuru',
-          photoUrl: 'https://example.com/pothole.jpg',
+          photoUrl:
+            'https://firebasestorage.googleapis.com/v0/b/civicfix.appspot.com/o/complaints%2Fcitizen_uid_123%2Fpothole.jpg?alt=media',
         }),
       });
 
@@ -160,7 +161,10 @@ describe('Complaint Submission Workflow (POST /api/complaints)', () => {
       assert.equal(stored.priority, 'High');
       assert.equal(stored.department, 'Public Works');
       assert.equal(stored.aiAnalysis.summary, 'Large pothole near school entrance.');
-      assert.equal(stored.photoUrl, 'https://example.com/pothole.jpg');
+      assert.equal(
+        stored.photoUrl,
+        'https://firebasestorage.googleapis.com/v0/b/civicfix.appspot.com/o/complaints%2Fcitizen_uid_123%2Fpothole.jpg?alt=media'
+      );
       assert.equal(stored.statusHistory.length, 1);
     });
   });
