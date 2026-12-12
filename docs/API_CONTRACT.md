@@ -91,7 +91,12 @@ Creates a new complaint for the authenticated user (`req.user.uid`).
 - `description` (string, required)
 - `category` (string, optional — AI refines/confirms category)
 - `location` (object or string, optional — normalized to `{ address, lat, lng }`)
-- `photoUrl` (string | null, optional)
+- `photoUrl` (string | null, optional): HTTPS Firebase Storage download URL uploaded directly by the citizen via the Firebase client SDK to `complaints/{uid}/{filename}`. The backend validates HTTPS, Firebase Storage host, safe image extension (`.jpg`, `.jpeg`, `.png`, `.webp`), and citizen path ownership (`complaints/{req.user.uid}/...`, returning `403` if owned by another user).
+
+**Error Responses:**
+- `400 Bad Request`: Missing required fields (`title`, `description`) or invalid/unsupported `photoUrl`.
+- `401 Unauthorized`: Missing or invalid Firebase ID token.
+- `403 Forbidden`: `photoUrl` references another user's Firebase Storage path.
 
 **Response `201 Created`:**
 ```json

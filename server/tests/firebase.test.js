@@ -106,7 +106,7 @@ describe('Firestore & Storage security rules', () => {
 
     assert.match(rules, /match \/complaints\/\{userId\}\/\{fileName\}/);
     assert.match(rules, /request\.auth\.uid == userId/);
-    assert.match(rules, /image\/\.\*/);
+    assert.match(rules, /image\/\(jpeg\|png\|webp\)/);
   });
 });
 

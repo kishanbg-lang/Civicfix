@@ -18,6 +18,69 @@ export const VALID_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 
 const DEFAULT_PRIORITY = 'Medium';
 const DEFAULT_DEPARTMENT = 'General Administration';
+const ALLOWED_IMAGE_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
+const FIREBASE_STORAGE_HOSTS = new Set([
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+]);
+
+/**
+ * Validates an optional Firebase Storage photoUrl and enforces citizen ownership.
+ */
+export function validatePhotoUrl(photoUrl, userId) {
+  if (photoUrl === null || photoUrl === undefined || String(photoUrl).trim() === '') {
+    return null;
+  }
+
+  const rawUrl = String(photoUrl).trim();
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    const err = new Error('Invalid photoUrl format.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (parsed.protocol !== 'https:' || !FIREBASE_STORAGE_HOSTS.has(parsed.hostname)) {
+    const err = new Error(
+      'photoUrl must be a valid HTTPS Firebase Storage URL.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let objectPath = '';
+  if (parsed.hostname === 'firebasestorage.googleapis.com') {
+    const match = parsed.pathname.match(/\/o\/(.+)$/);
+    if (!match) {
+      const err = new Error('Invalid Firebase Storage object path in photoUrl.');
+      err.statusCode = 400;
+      throw err;
+    }
+    objectPath = decodeURIComponent(match[1]);
+  } else {
+    objectPath = decodeURIComponent(parsed.pathname.replace(/^\/+[^/]+\//, ''));
+  }
+
+  if (!ALLOWED_IMAGE_EXTENSIONS.test(objectPath)) {
+    const err = new Error(
+      'Unsupported photo file type. Only JPEG, PNG, and WebP images are allowed.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!objectPath.startsWith(`complaints/${userId}/`)) {
+    const err = new Error(
+      'You do not have permission to attach a photo owned by another user.'
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+
+  return rawUrl;
+}
 
 function toIsoString(value) {
   if (!value) return null;
@@ -99,7 +162,7 @@ export async function createComplaint({
   const cleanDescription = String(description).trim();
   const cleanCategory = category ? String(category).trim() : '';
   const normalizedLocation = normalizeLocation(location);
-  const cleanPhotoUrl = photoUrl ? String(photoUrl).trim() : null;
+  const cleanPhotoUrl = validatePhotoUrl(photoUrl, user.uid);
 
   let aiAnalysis = null;
   let assignedPriority = DEFAULT_PRIORITY;
