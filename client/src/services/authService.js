@@ -1,161 +1,117 @@
 import {
-  signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  updateProfile,
+  signInWithEmailAndPassword,
   signOut,
   updatePassword,
-  EmailAuthProvider,
-  reauthenticateWithCredential,
+  updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import {
-  auth,
-  db,
-  isFirebaseConfigured,
-} from '../firebase/firebaseConfig.js';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured } from '../firebase/firebase.js';
 
-function assertFirebaseReady() {
+function assertConfigured() {
   if (!isFirebaseConfigured || !auth) {
     throw new Error(
-      'Firebase is not configured. Add VITE_FIREBASE_* keys to client/.env.'
+      'Firebase is not configured. Add VITE_FIREBASE_* environment variables in client/.env.'
     );
+  }
+}
+
+export function mapFirebaseAuthError(err) {
+  const code = err?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    case 'auth/user-not-found':
+      return 'No citizen account found with that email address.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Password is too weak. Use at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment before trying again.';
+    case 'auth/network-request-failed':
+      return 'Network error while connecting to Firebase Authentication.';
+    default:
+      return err?.message || 'Authentication failed. Please try again.';
   }
 }
 
 export async function signInWithEmail(email, password) {
-  assertFirebaseReady();
-  const credential = await signInWithEmailAndPassword(
-    auth,
-    email.trim(),
-    password
-  );
+  assertConfigured();
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
   return credential.user;
 }
 
-export async function registerWithEmail({ name, email, password }) {
-  assertFirebaseReady();
-  const cleanName = name.trim();
+export async function registerCitizen(name, email, password) {
+  assertConfigured();
+  const trimmedName = name.trim();
+  const trimmedEmail = email.trim();
+
   const credential = await createUserWithEmailAndPassword(
     auth,
-    email.trim(),
+    trimmedEmail,
     password
   );
+  const createdUser = credential.user;
 
-  if (cleanName) {
-    await updateProfile(credential.user, { displayName: cleanName });
-    await credential.user.getIdToken(true);
+  if (trimmedName) {
+    await updateProfile(createdUser, { displayName: trimmedName });
   }
 
   if (db) {
-    try {
-      await setDoc(
-        doc(db, 'users', credential.user.uid),
-        {
-          uid: credential.user.uid,
-          name: cleanName || email.split('@')[0],
-          email: credential.user.email || email.trim(),
-          role: 'citizen',
-          createdAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    } catch (err) {
-      // Backend authMiddleware also creates users/{uid} on first API request if client write is restricted.
-      console.warn('Firestore user profile sync deferred to backend:', err.message);
-    }
+    const profileDoc = {
+      uid: createdUser.uid,
+      name: trimmedName || trimmedEmail.split('@')[0],
+      email: createdUser.email || trimmedEmail,
+      role: 'citizen',
+      createdAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'users', createdUser.uid), profileDoc, { merge: true });
   }
 
-  return credential.user;
+  return createdUser;
 }
 
-export async function fetchUserProfile(firebaseUser) {
-  if (!firebaseUser) return null;
-
-  let claimRole = 'citizen';
-  try {
-    const tokenResult = await firebaseUser.getIdTokenResult();
-    if (
-      tokenResult.claims?.role === 'admin' ||
-      tokenResult.claims?.admin === true
-    ) {
-      claimRole = 'admin';
-    }
-  } catch {
-    // Ignore token claim read failure
-  }
-
-  let firestoreData = null;
-  if (db) {
-    try {
-      const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
-      if (snap.exists()) {
-        firestoreData = snap.data();
-      }
-    } catch (err) {
-      console.warn('Unable to read users/{uid} from Firestore:', err.message);
-    }
-  }
-
-  const resolvedRole =
-    claimRole === 'admin' || firestoreData?.role === 'admin'
-      ? 'admin'
-      : 'citizen';
-
-  return {
-    uid: firebaseUser.uid,
-    name:
-      firestoreData?.name ||
-      firebaseUser.displayName ||
-      firebaseUser.email?.split('@')[0] ||
-      'Citizen',
-    email: firestoreData?.email || firebaseUser.email || '',
-    role: resolvedRole,
-  };
+export async function fetchUserProfile(uid) {
+  if (!db || !uid) return null;
+  const snap = await getDoc(doc(db, 'users', uid));
+  return snap.exists() ? snap.data() : null;
 }
 
-export async function updateUserProfileInfo({ name }) {
-  assertFirebaseReady();
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error('No authenticated user found.');
-  }
-  const cleanName = String(name || '').trim();
-  if (!cleanName) {
+export async function updateCitizenProfile(uid, { name }) {
+  assertConfigured();
+  const trimmedName = String(name || '').trim();
+  if (!trimmedName) {
     throw new Error('Display name cannot be empty.');
   }
 
-  await updateProfile(currentUser, { displayName: cleanName });
-
-  if (db) {
-    await setDoc(
-      doc(db, 'users', currentUser.uid),
-      {
-        uid: currentUser.uid,
-        name: cleanName,
-        email: currentUser.email || '',
-      },
-      { merge: true }
-    );
+  if (auth.currentUser) {
+    await updateProfile(auth.currentUser, { displayName: trimmedName });
   }
 
-  return fetchUserProfile(currentUser);
-}
-
-export async function changeUserPassword(currentPassword, newPassword) {
-  assertFirebaseReady();
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.email) {
-    throw new Error('No authenticated email/password user found.');
+  if (db && uid) {
+    await updateDoc(doc(db, 'users', uid), { name: trimmedName });
   }
-  const credential = EmailAuthProvider.credential(
-    currentUser.email,
-    currentPassword
-  );
-  await reauthenticateWithCredential(currentUser, credential);
-  await updatePassword(currentUser, newPassword);
+
+  return trimmedName;
 }
 
 export async function signOutUser() {
   if (!auth) return;
   await signOut(auth);
+}
+
+export async function updateUserProfileInfo({ name }) {
+  assertConfigured();
+  if (!auth.currentUser) throw new Error('No authenticated user.');
+  return updateCitizenProfile(auth.currentUser.uid, { name });
+}
+
+export async function changeUserPassword(newPassword) {
+  assertConfigured();
+  if (!auth.currentUser) throw new Error('No authenticated user.');
+  await updatePassword(auth.currentUser, newPassword);
 }

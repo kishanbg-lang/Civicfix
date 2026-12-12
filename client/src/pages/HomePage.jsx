@@ -1,17 +1,95 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  MapPin,
-  Sparkles,
-  ClipboardCheck,
-  ShieldCheck,
-  Search,
   FileText,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  Eye,
+  Cpu,
+  Route,
+  ShieldCheck,
 } from 'lucide-react';
 import { fetchHealthStatus } from '../services/apiClient.js';
-import { COMPLAINT_CATEGORIES } from '../utils/constants.js';
 import { useAuth } from '../context/AuthContext.jsx';
+
+const HOW_IT_WORKS = [
+  {
+    step: 'Step 1',
+    title: 'Report',
+    description:
+      'Citizens submit public complaints with descriptions, photos, and locations.',
+    icon: FileText,
+  },
+  {
+    step: 'Step 2',
+    title: 'AI Analysis',
+    description:
+      'Gemini analyzes complaints and recommends categories, priorities, and departments.',
+    icon: Sparkles,
+  },
+  {
+    step: 'Step 3',
+    title: 'Resolution',
+    description:
+      'Administrators review reports, assign teams, and update status until resolved.',
+    icon: CheckCircle2,
+  },
+];
+
+const HOME_CATEGORIES = [
+  {
+    title: 'Roads and potholes',
+    description: 'Damaged pavement, craters, and hazardous road surfaces.',
+  },
+  {
+    title: 'Garbage management',
+    description: 'Overflowing bins, illegal dumping, and missed pickups.',
+  },
+  {
+    title: 'Water leakage',
+    description: 'Burst pipelines, leaking valves, and street water wastage.',
+  },
+  {
+    title: 'Streetlights',
+    description: 'Non-functioning street lamps and poorly lit pedestrian areas.',
+  },
+  {
+    title: 'Drainage',
+    description: 'Clogged storm drains, waterlogging, and sewer overflows.',
+  },
+  {
+    title: 'Public safety',
+    description: 'Broken railings, fallen signage, and urgent neighborhood hazards.',
+  },
+];
+
+const WHY_CIVICFIX = [
+  {
+    title: 'Transparent complaint tracking',
+    description:
+      'Follow every status change from submission to resolution with timestamped updates.',
+    icon: Eye,
+  },
+  {
+    title: 'AI-assisted classification',
+    description:
+      'Google Gemini summarizes issues and highlights urgency without manual bottlenecks.',
+    icon: Cpu,
+  },
+  {
+    title: 'Faster department routing',
+    description:
+      'Reports reach the right municipal team—roads, sanitation, water, or electrical—immediately.',
+    icon: Route,
+  },
+  {
+    title: 'Better public accountability',
+    description:
+      'Every complaint has a verifiable audit trail and administrative review history.',
+    icon: ShieldCheck,
+  },
+];
 
 export default function HomePage() {
   const [apiStatus, setApiStatus] = useState('checking');
@@ -22,16 +100,11 @@ export default function HomePage() {
 
     fetchHealthStatus()
       .then((data) => {
-        if (active && data?.status === 'ok') {
-          setApiStatus('online');
-        } else if (active) {
-          setApiStatus('offline');
-        }
+        if (active && data?.status === 'ok') setApiStatus('online');
+        else if (active) setApiStatus('offline');
       })
       .catch(() => {
-        if (active) {
-          setApiStatus('offline');
-        }
+        if (active) setApiStatus('offline');
       });
 
     return () => {
@@ -40,22 +113,22 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-14">
       {/* Hero Section */}
-      <section className="rounded-2xl bg-white border border-slate-200 p-8 sm:p-10 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <span className="inline-flex items-center rounded-full bg-[#E9F5ED] px-3.5 py-1 text-xs font-semibold text-[#176B45]">
-            Intelligent Public Complaint Management System
+      <section className="rounded-2xl bg-white border border-[#E5E5E3] p-7 sm:p-12">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <span className="inline-flex items-center rounded-md bg-[#EFEFED] px-2.5 py-1 text-xs font-medium text-[#5F5E5B]">
+            CivicFix · Intelligent Public Complaint Management
           </span>
 
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#E5E5E3] bg-[#FBFBFA] px-2.5 py-1 text-xs font-medium text-[#5F5E5B]">
             <span
               className={`h-2 w-2 rounded-full ${
                 apiStatus === 'online'
-                  ? 'bg-emerald-500'
+                  ? 'bg-[#2B6E44]'
                   : apiStatus === 'checking'
-                    ? 'bg-amber-400'
-                    : 'bg-rose-500'
+                    ? 'bg-[#9A6700] animate-pulse'
+                    : 'bg-[#A5382B]'
               }`}
             />
             <span>
@@ -69,134 +142,137 @@ export default function HomePage() {
           </div>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 max-w-3xl">
-          Report Local Civic Issues. Faster Resolution with Google Gemini AI Triage.
+        <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] text-[#191918] leading-[1.12] max-w-3xl">
+          Make Your City Better, One Report at a Time.
         </h1>
-        <p className="mt-4 max-w-2xl text-base text-slate-600 leading-relaxed">
-          CivicFix enables citizens to report public infrastructure issues with
-          photo evidence and OpenStreetMap coordinates. Google Gemini AI analyzes
-          incoming complaints to recommend priority, route departments, and
-          surface related issues for municipal administrators.
+
+        <p className="mt-4 max-w-2xl text-[15px] sm:text-base text-[#5F5E5B] leading-relaxed">
+          Report public problems, track their progress and help create safer,
+          cleaner communities.
         </p>
 
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link
-            to={user ? '/submit' : '/login'}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#176B45] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#125637] transition-colors shadow-xs"
+            to="/report"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2383E2] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1a73cc] transition-colors"
           >
-            {user ? 'Report a Complaint' : 'Sign In to Report Issue'}
+            <span>Report a Complaint</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
 
-          {user ? (
-            <Link
-              to="/my-complaints"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <FileText className="h-4 w-4" />
-              My Complaints
-            </Link>
-          ) : (
-            <Link
-              to="/register"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              Create Citizen Account
-            </Link>
-          )}
-
           <Link
-            to="/track"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            to={user && !isAdmin ? '/my-complaints' : '/track'}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-white px-5 py-2.5 text-sm font-medium text-[#191918] hover:bg-[#F7F7F5] transition-colors"
           >
-            <Search className="h-4 w-4" />
-            Track Complaint
+            Track Your Complaint
           </Link>
 
-          {isAdmin && (
+          {user && !isAdmin && (
             <Link
-              to="/admin"
-              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-[#E9F5ED] px-5 py-2.5 text-sm font-semibold text-[#176B45] hover:bg-emerald-100 transition-colors"
+              to="/dashboard"
+              className="px-3 py-2.5 text-sm font-medium text-[#2383E2] hover:underline"
             >
-              <ShieldCheck className="h-4 w-4" />
-              Open Admin Dashboard
+              Open Citizen Dashboard →
             </Link>
           )}
         </div>
       </section>
 
-      {/* Workflow Overview */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9F5ED] text-[#176B45]">
-            <MapPin className="h-5 w-5" />
-          </div>
-          <h2 className="text-base font-semibold text-slate-900">
-            1. Report with Photo & Pin
+      {/* How It Works */}
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-xl font-semibold tracking-tight text-[#191918]">
+            How It Works
           </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Describe the issue, upload photo evidence, and drop an exact pin on
-            OpenStreetMap.
-          </p>
+          <span className="text-xs text-[#9B9A97]">Three simple steps</span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9F5ED] text-[#176B45]">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <h2 className="text-base font-semibold text-slate-900">
-            2. Real Gemini AI Triage
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Our Express backend sends your report to Gemini (`gemini-2.5-flash`)
-            to classify priority, department, and operational summary.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9F5ED] text-[#176B45]">
-            <ClipboardCheck className="h-5 w-5" />
-          </div>
-          <h2 className="text-base font-semibold text-slate-900">
-            3. Track Every Status Update
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Municipal admins review, assign departments, and update progress
-            with a transparent status history timeline.
-          </p>
-        </div>
-      </section>
-
-      {/* Supported Categories */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-slate-900">
-            Supported Issue Categories
-          </h2>
-          <Link
-            to="/submit"
-            className="text-sm font-semibold text-[#176B45] hover:underline"
-          >
-            Submit an issue &rarr;
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {COMPLAINT_CATEGORIES.map((category) => (
-            <Link
-              key={category.id}
-              to={`/submit?category=${encodeURIComponent(category.value)}`}
-              className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#176B45]/40 hover:shadow-sm transition-all"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {HOW_IT_WORKS.map(({ step, title, description, icon: Icon }) => (
+            <div
+              key={step}
+              className="rounded-xl border border-[#E5E5E3] bg-[#F7F7F5] p-6 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900 group-hover:text-[#176B45] transition-colors">
-                  {category.label}
-                </h3>
-                <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#176B45] transition-colors" />
+                <span className="text-xs font-semibold text-[#2383E2] bg-white border border-[#E5E5E3] px-2.5 py-0.5 rounded">
+                  {step}
+                </span>
+                <Icon className="h-4 w-4 text-[#5F5E5B]" />
               </div>
-              <p className="mt-1.5 text-sm text-slate-600">
+              <h3 className="text-base font-semibold text-[#191918]">
+                {title}
+              </h3>
+              <p className="text-sm text-[#5F5E5B] leading-relaxed">
+                {description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Complaint Categories */}
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-xl font-semibold tracking-tight text-[#191918]">
+            Complaint Categories
+          </h2>
+          <Link
+            to="/report"
+            className="text-xs font-medium text-[#2383E2] hover:underline"
+          >
+            Submit an issue →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {HOME_CATEGORIES.map((category) => (
+            <Link
+              key={category.title}
+              to={`/report?category=${encodeURIComponent(category.title)}`}
+              className="group rounded-xl border border-[#E5E5E3] bg-white p-5 transition-all hover:border-[#CFCFC9] hover:bg-[#FBFBFA]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15px] font-semibold text-[#191918] group-hover:text-[#2383E2] transition-colors">
+                  {category.title}
+                </h3>
+                <ArrowRight className="h-4 w-4 text-[#9B9A97] group-hover:text-[#2383E2] transition-colors" />
+              </div>
+              <p className="mt-1.5 text-sm text-[#5F5E5B] leading-relaxed">
                 {category.description}
               </p>
             </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Why CivicFix */}
+      <section className="rounded-2xl bg-white border border-[#E5E5E3] p-7 sm:p-9 space-y-6">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight text-[#191918]">
+            Why CivicFix
+          </h2>
+          <p className="text-sm text-[#5F5E5B]">
+            Built for citizens and municipal teams to resolve public issues with
+            clarity and accountability.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          {WHY_CIVICFIX.map(({ title, description, icon: Icon }) => (
+            <div
+              key={title}
+              className="rounded-xl bg-[#F7F7F5] border border-[#E5E5E3] p-5 flex items-start gap-3.5"
+            >
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#DBEDDB] text-[#2B6E44] shrink-0">
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-[#191918]">{title}</h3>
+                <p className="text-sm text-[#5F5E5B] leading-relaxed">
+                  {description}
+                </p>
+              </div>
+            </div>
           ))}
         </div>
       </section>

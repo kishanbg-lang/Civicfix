@@ -1,190 +1,237 @@
-import { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { Crosshair, MapPin, X } from 'lucide-react';
-import toast from 'react-hot-toast';
-
-// Configure default Leaflet marker icon paths explicitly for Vite bundling
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+import { LocateFixed, MapPin } from 'lucide-react';
 
 const DEFAULT_CENTER = [20.5937, 78.9629];
 
-function MapClickHandler({ onSelect }) {
-  useMapEvents({
-    click(e) {
-      onSelect(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
-    },
-  });
-  return null;
-}
+export function LocationMapPreview({ lat, lng, address }) {
+  const containerRef = useRef(null);
 
-function MapRecenter({ lat, lng }) {
-  const map = useMap();
   useEffect(() => {
-    if (typeof lat === 'number' && typeof lng === 'number') {
-      map.setView([lat, lng], Math.max(map.getZoom(), 15));
-    }
-  }, [lat, lng, map]);
-  return null;
-}
+    if (!containerRef.current || lat == null || lng == null) return;
+    const map = L.map(containerRef.current, {
+      center: [Number(lat), Number(lng)],
+      zoom: 15,
+      scrollWheelZoom: false,
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.circleMarker([Number(lat), Number(lng)], {
+      radius: 8,
+      color: '#2383E2',
+      fillColor: '#2383E2',
+      fillOpacity: 0.75,
+    })
+      .addTo(map)
+      .bindPopup(address || 'Reported Location');
 
-export function LocationMapPreview({ location, height = '240px' }) {
-  const lat = location?.lat;
-  const lng = location?.lng;
-  const hasCoords = typeof lat === 'number' && typeof lng === 'number';
+    return () => {
+      map.remove();
+    };
+  }, [lat, lng, address]);
 
-  if (!hasCoords) {
+  if (lat == null || lng == null) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-        <MapPin className="mx-auto mb-2 h-5 w-5 text-slate-400" />
-        GPS coordinates were not provided for this complaint.
-        {location?.address && (
-          <div className="mt-1 font-medium text-slate-700">
-            Address: {location.address}
-          </div>
-        )}
+      <div className="rounded-xl bg-[#F7F7F5] border border-[#E5E5E3] p-4 text-xs text-[#9B9A97]">
+        {address || 'Coordinates not available for map preview.'}
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200" style={{ height }}>
-      <MapContainer
-        center={[lat, lng]}
-        zoom={15}
-        scrollWheelZoom={false}
-        className="h-full w-full z-0"
-      >
-        <TileLayer
-          attribution="&copy; OpenStreetMap contributors"
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <Marker position={[lat, lng]}>
-          <Popup>
-            <div className="text-xs">
-              <div className="font-semibold">Reported Location</div>
-              {location?.address && <div>{location.address}</div>}
-              <div className="text-slate-500 mt-0.5">
-                {lat.toFixed(5)}, {lng.toFixed(5)}
-              </div>
-            </div>
-          </Popup>
-        </Marker>
-      </MapContainer>
-    </div>
+    <div
+      ref={containerRef}
+      className="h-48 w-full rounded-xl border border-[#E5E5E3] overflow-hidden z-0"
+    />
   );
 }
 
-export default function LocationPicker({ value, onChange }) {
-  const address = value?.address || '';
-  const lat = typeof value?.lat === 'number' ? value.lat : null;
-  const lng = typeof value?.lng === 'number' ? value.lng : null;
-  const hasCoords = lat !== null && lng !== null;
+export default function LocationPicker({
+  address,
+  lat,
+  lng,
+  onAddressChange,
+  onCoordsChange,
+  error,
+}) {
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const markerRef = useRef(null);
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
+  const [showMap, setShowMap] = useState(false);
 
-  const handleUseCurrentLocation = () => {
+  useEffect(() => {
+    if (!showMap || !mapContainerRef.current || mapInstanceRef.current) return;
+
+    const initialLat = lat !== '' && lat != null ? Number(lat) : DEFAULT_CENTER[0];
+    const initialLng = lng !== '' && lng != null ? Number(lng) : DEFAULT_CENTER[1];
+    const initialZoom = lat !== '' && lng !== '' ? 15 : 5;
+
+    const map = L.map(mapContainerRef.current).setView(
+      [initialLat, initialLng],
+      initialZoom
+    );
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+
+    if (lat !== '' && lng !== '') {
+      markerRef.current = L.circleMarker([initialLat, initialLng], {
+        radius: 8,
+        color: '#2383E2',
+        fillColor: '#2383E2',
+        fillOpacity: 0.7,
+      }).addTo(map);
+    }
+
+    map.on('click', (e) => {
+      const { lat: clickedLat, lng: clickedLng } = e.latlng;
+      const roundedLat = Number(clickedLat.toFixed(6));
+      const roundedLng = Number(clickedLng.toFixed(6));
+
+      if (markerRef.current) {
+        markerRef.current.setLatLng([roundedLat, roundedLng]);
+      } else {
+        markerRef.current = L.circleMarker([roundedLat, roundedLng], {
+          radius: 8,
+          color: '#2383E2',
+          fillColor: '#2383E2',
+          fillOpacity: 0.7,
+        }).addTo(map);
+      }
+
+      onCoordsChange(String(roundedLat), String(roundedLng));
+    });
+
+    mapInstanceRef.current = map;
+
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+      markerRef.current = null;
+    };
+  }, [showMap]);
+
+  function handleDetectLocation() {
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
+      setGeoError('Geolocation is not supported by your browser.');
       return;
     }
 
+    setLocating(true);
+    setGeoError('');
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextLat = Number(position.coords.latitude.toFixed(6));
-        const nextLng = Number(position.coords.longitude.toFixed(6));
-        onChange({
-          address,
-          lat: nextLat,
-          lng: nextLng,
-        });
-        toast.success('Current GPS coordinates captured.');
+      (pos) => {
+        const nextLat = pos.coords.latitude.toFixed(6);
+        const nextLng = pos.coords.longitude.toFixed(6);
+        onCoordsChange(nextLat, nextLng);
+        if (!address.trim()) {
+          onAddressChange(`GPS (${Number(nextLat).toFixed(4)}, ${Number(nextLng).toFixed(4)})`);
+        }
+
+        if (mapInstanceRef.current) {
+          const latNum = Number(nextLat);
+          const lngNum = Number(nextLng);
+          mapInstanceRef.current.setView([latNum, lngNum], 15);
+          if (markerRef.current) {
+            markerRef.current.setLatLng([latNum, lngNum]);
+          } else {
+            markerRef.current = L.circleMarker([latNum, lngNum], {
+              radius: 8,
+              color: '#2383E2',
+              fillColor: '#2383E2',
+              fillOpacity: 0.7,
+            }).addTo(mapInstanceRef.current);
+          }
+        }
+        setLocating(false);
       },
       (err) => {
-        toast.error(err.message || 'Unable to retrieve your current location.');
+        setGeoError(`Unable to detect location: ${err.message}`);
+        setLocating(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 8000 }
     );
-  };
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          type="text"
-          value={address}
-          onChange={(e) =>
-            onChange({
-              address: e.target.value,
-              lat,
-              lng,
-            })
-          }
-          placeholder="Street address, landmark, or intersection (e.g., 120 Main St)"
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#176B45] focus:outline-none focus:ring-2 focus:ring-[#176B45]/20"
-        />
-        <button
-          type="button"
-          onClick={handleUseCurrentLocation}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-[#E9F5ED] px-3.5 py-2.5 text-xs font-semibold text-[#176B45] hover:bg-emerald-100 transition-colors cursor-pointer"
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label
+          htmlFor="complaint-address"
+          className="block text-xs font-semibold text-[#191918]"
         >
-          <Crosshair className="h-4 w-4" />
-          Use My Location
-        </button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-        <MapContainer
-          center={hasCoords ? [lat, lng] : DEFAULT_CENTER}
-          zoom={hasCoords ? 15 : 5}
-          className="h-64 w-full z-0"
-        >
-          <TileLayer
-            attribution="&copy; OpenStreetMap contributors"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <MapClickHandler
-            onSelect={(nextLat, nextLng) =>
-              onChange({
-                address,
-                lat: nextLat,
-                lng: nextLng,
-              })
-            }
-          />
-          {hasCoords && (
-            <>
-              <MapRecenter lat={lat} lng={lng} />
-              <Marker position={[lat, lng]} />
-            </>
-          )}
-        </MapContainer>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <span>
-          {hasCoords
-            ? `Pinned coordinates: ${lat}, ${lng}`
-            : 'Click anywhere on the map or use GPS to drop a location pin (optional).'}
-        </span>
-        {hasCoords && (
+          Location
+        </label>
+        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => onChange({ address, lat: null, lng: null })}
-            className="inline-flex items-center gap-1 text-rose-600 hover:underline cursor-pointer"
+            onClick={handleDetectLocation}
+            disabled={locating}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#2383E2] hover:underline disabled:opacity-50 cursor-pointer"
           >
-            <X className="h-3.5 w-3.5" />
-            Clear pin
+            <LocateFixed className="h-3.5 w-3.5" />
+            <span>{locating ? 'Detecting GPS...' : 'Use Current Location'}</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setShowMap((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#5F5E5B] hover:text-[#191918] cursor-pointer"
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            <span>{showMap ? 'Hide Map' : 'Pick on Map'}</span>
+          </button>
+        </div>
       </div>
+
+      <input
+        id="complaint-address"
+        type="text"
+        value={address}
+        onChange={(e) => onAddressChange(e.target.value)}
+        placeholder="Street address or landmark (e.g., 120 Main St, Downtown)"
+        className="w-full rounded-lg bg-[#F7F7F5] border border-[#E5E5E3] px-3.5 py-2.5 text-sm text-[#191918] placeholder:text-[#9B9A97] focus:outline-none focus:bg-white focus:border-[#2383E2] transition-colors"
+      />
+
+      <div className="grid grid-cols-2 gap-3">
+        <input
+          type="number"
+          step="any"
+          value={lat}
+          onChange={(e) => onCoordsChange(e.target.value, lng)}
+          placeholder="Latitude (optional)"
+          aria-label="Latitude"
+          className="w-full rounded-lg bg-[#F7F7F5] border border-[#E5E5E3] px-3 py-2 text-xs text-[#191918] placeholder:text-[#9B9A97] focus:outline-none focus:bg-white focus:border-[#2383E2]"
+        />
+        <input
+          type="number"
+          step="any"
+          value={lng}
+          onChange={(e) => onCoordsChange(lat, e.target.value)}
+          placeholder="Longitude (optional)"
+          aria-label="Longitude"
+          className="w-full rounded-lg bg-[#F7F7F5] border border-[#E5E5E3] px-3 py-2 text-xs text-[#191918] placeholder:text-[#9B9A97] focus:outline-none focus:bg-white focus:border-[#2383E2]"
+        />
+      </div>
+
+      {showMap && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-[#9B9A97]">
+            Click anywhere on the map to set latitude and longitude.
+          </p>
+          <div
+            ref={mapContainerRef}
+            className="h-56 w-full rounded-xl border border-[#E5E5E3] overflow-hidden z-0"
+          />
+        </div>
+      )}
+
+      {geoError && <p className="text-xs text-[#A5382B]">{geoError}</p>}
+      {error && <p className="text-xs text-[#A5382B]">{error}</p>}
     </div>
   );
 }

@@ -1,49 +1,57 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { ShieldAlert, Loader2 } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import Loading from './Loading.jsx';
 
-export default function ProtectedRoute({ children, requireAdmin = false }) {
-  const { user, isAdmin, loading } = useAuth();
+export default function ProtectedRoute({
+  children,
+  citizenOnly = true,
+  requireAdmin = false,
+}) {
+  const { user, isAdmin, loading, logout } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-600">
-        <Loader2 className="h-8 w-8 animate-spin text-[#176B45]" />
-        <p className="text-sm font-medium">Verifying your CivicFix session...</p>
-      </div>
-    );
+    return <Loading label="Verifying your session..." fullScreen />;
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (requireAdmin && !isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (citizenOnly && !requireAdmin && isAdmin) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16">
-        <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-            <ShieldAlert className="h-6 w-6" />
+        <div className="rounded-2xl bg-white border border-[#E5E5E3] p-8 text-center space-y-4">
+          <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FDECC8] text-[#9A6700]">
+            <ShieldAlert className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Access Denied</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Administrator privileges are required to view the CivicFix Admin
-            Dashboard. Your account is currently signed in as a citizen.
+          <h1 className="text-xl font-bold text-[#191918]">
+            Administrator Account Detected
+          </h1>
+          <p className="text-sm text-[#5F5E5B] leading-relaxed">
+            Admin accounts cannot access citizen-only pages as ordinary
+            citizens. Use the Admin Portal or sign out to log in with a citizen
+            account.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
             <Link
-              to="/"
-              className="rounded-lg bg-[#176B45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#125637] transition-colors"
+              to="/admin"
+              className="rounded-lg bg-[#2383E2] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a73cc] transition-colors"
             >
-              Return Home
+              Go to Admin Portal
             </Link>
-            <Link
-              to="/my-complaints"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg border border-[#E5E5E3] bg-white px-4 py-2 text-sm font-medium text-[#191918] hover:bg-[#F7F7F5] transition-colors cursor-pointer"
             >
-              My Complaints
-            </Link>
+              Sign out
+            </button>
           </div>
         </div>
       </div>
