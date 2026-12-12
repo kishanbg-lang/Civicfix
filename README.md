@@ -38,6 +38,11 @@ npm run dev
 
 Health check endpoint: `GET http://localhost:5000/api/health`
 
+Run backend tests (`server/`):
+```bash
+node --test tests/*.test.js
+```
+
 ### 3. Run the Frontend (`client/`)
 
 ```bash
