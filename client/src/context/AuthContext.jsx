@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../firebase/firebase.js';
+import api from '../services/api.js';
 import {
   fetchUserProfile,
   registerCitizen,
@@ -52,6 +53,20 @@ export function AuthProvider({ children }) {
       profile = await fetchUserProfile(firebaseUser.uid);
     } catch {
       profile = null;
+    }
+
+    if (!profile) {
+      try {
+        const token = await firebaseUser.getIdToken();
+        const res = await api.get('/auth/me', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res?.data?.user) {
+          profile = res.data.user;
+        }
+      } catch {
+        profile = null;
+      }
     }
 
     setClaimAdmin(hasAdminClaim);

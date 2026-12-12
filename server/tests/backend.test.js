@@ -62,6 +62,7 @@ describe('Health endpoint', () => {
 
 describe('Authentication enforcement on protected endpoints', () => {
   const protectedRoutes = [
+    ['GET', '/api/auth/me'],
     ['POST', '/api/complaints'],
     ['GET', '/api/complaints/my'],
     ['GET', '/api/complaints/sample-id'],
